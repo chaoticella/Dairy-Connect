@@ -1,0 +1,11 @@
+{
+  "dataset": "kaggle: amithadityacp/cow-mastitisfrom-milk",
+  "total_samples": 800,
+  "accuracy": 100.0,
+  "precision": 100.0,
+  "recall": 100.0,
+  "f1_score": 100.0,
+  "n_estimators": 150,
+  "train_samples": 640,
+  "test_samples": 160
+}

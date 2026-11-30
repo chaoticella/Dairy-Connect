@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 120" fill="none">
+  <rect width="180" height="120" rx="16" fill="#E6F4FF"/>
+  <ellipse cx="90" cy="96" rx="52" ry="10" fill="#B8DFFF"/>
+  <!-- Cow body -->
+  <rect x="48" y="48" width="76" height="40" rx="18" fill="#FFFFFF" stroke="#004C8C" stroke-width="2.5"/>
+  <!-- Spots -->
+  <path d="M62 52c6 0 10 5 8 11-2 6-10 8-14 4-4-4-1-15 6-15z" fill="#1E293B"/>
+  <path d="M98 62c7-2 13 4 11 10-2 5-11 7-14 2-3-4-2-10 3-12z" fill="#1E293B"/>
+  <!-- Legs -->
+  <rect x="58" y="82" width="8" height="16" rx="3" fill="#FFFFFF" stroke="#004C8C" stroke-width="2"/>
+  <rect x="74" y="84" width="8" height="14" rx="3" fill="#FFFFFF" stroke="#004C8C" stroke-width="2"/>
+  <rect x="96" y="84" width="8" height="14" rx="3" fill="#FFFFFF" stroke="#004C8C" stroke-width="2"/>
+  <rect x="110" y="82" width="8" height="16" rx="3" fill="#FFFFFF" stroke="#004C8C" stroke-width="2"/>
+  <!-- Head -->
+  <rect x="30" y="34" width="34" height="32" rx="12" fill="#FFFFFF" stroke="#004C8C" stroke-width="2.5"/>
+  <!-- Ears -->
+  <ellipse cx="28" cy="40" rx="7" ry="4" transform="rotate(-20 28 40)" fill="#61B1F2" stroke="#004C8C" stroke-width="2"/>
+  <ellipse cx="66" cy="40" rx="7" ry="4" transform="rotate(20 66 40)" fill="#61B1F2" stroke="#004C8C" stroke-width="2"/>
+  <!-- Horns -->
+  <path d="M36 34c-2-7 3-10 6-6" stroke="#004C8C" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M58 34c2-7-3-10-6-6" stroke="#004C8C" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Muzzle -->
+  <rect x="34" y="51" width="26" height="14" rx="7" fill="#FFD6E0" stroke="#004C8C" stroke-width="2"/>
+  <circle cx="41" cy="58" r="1.8" fill="#004C8C"/>
+  <circle cx="53" cy="58" r="1.8" fill="#004C8C"/>
+  <!-- Eyes -->
+  <circle cx="40" cy="44" r="2.2" fill="#0F172A"/>
+  <circle cx="54" cy="44" r="2.2" fill="#0F172A"/>
+  <!-- Tail -->
+  <path d="M124 56c8 2 10 14 6 22" stroke="#004C8C" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="130" cy="80" r="3.5" fill="#1E293B"/>
+</svg>
