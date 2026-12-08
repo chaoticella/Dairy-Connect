@@ -1,12 +1,24 @@
 {
-  "dataset": "kaggle: amithadityacp/cow-mastitisfrom-milk",
-  "total_samples": 800,
-  "accuracy": 100.0,
-  "precision": 100.0,
-  "recall": 100.0,
-  "f1_score": 100.0,
-  "n_estimators": 100,
-  "max_depth": 8,
-  "train_samples": 640,
-  "test_samples": 160
+    "accuracy": 95.0,
+    "total_samples": 800,
+    "train_samples": 640,
+    "test_samples": 160,
+    "feature_columns": [
+        "Milk_Temperature",
+        "Milk_pH",
+        "Milk_Conductivity",
+        "Somatic_Cell_Count",
+        "Milk_Yield",
+        "Clotting"
+    ],
+    "confusion_matrix": [
+        [
+            121,
+            5
+        ],
+        [
+            3,
+            31
+        ]
+    ]
 }

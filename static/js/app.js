@@ -152,6 +152,7 @@ async function refreshAllData() {
 function buildSidebarNav() {
   const nav = document.getElementById("sidebar-nav");
   const role = state.user.role;
+  let items;
 
   if (role === "owner") {
     items = [
@@ -176,24 +177,6 @@ function buildSidebarNav() {
       { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
     ];
   }
-  const items = isOwner
-    ? [
-        { id: "dashboard",   img: "static/img/ai-assistant.png",  label: "Dashboard" },
-        { id: "sapi",        img: "static/img/sapi.png",          label: "Data Sapi" },
-        { id: "rekomendasi", img: "static/img/mastitis.png",      label: "Deteksi Mastitis" },
-        { id: "perawatan",   img: "static/img/perawatan.png",    label: "Perawatan" },
-        { id: "arsip",       img: "static/img/perawatan.png",    label: "Arsip" },
-        { id: "akun",         img: "static/img/manajemen akun.png",   label: "Kelola Akun"     },
-        { id: "profil",       img: "static/img/pengaturan.png",       label: "Pengaturan"      },
-      ]
-    : [
-        { id: "dashboard",    img: "static/img/ai-assistant.png",    label: "Dashboard"       },
-        { id: "sapi",         img: "static/img/sapi.png",             label: "Data Sapi"       },
-        { id: "pemeriksaan",  img: "static/img/pemeriksaan.png",      label: "Pemeriksaan"     },
-        { id: "rekomendasi",  img: "static/img/mastitis.png",         label: "Deteksi Mastitis"},
-        { id: "riwayat",      img: "static/img/perawatan.png",        label: "Riwayat"         },
-        { id: "profil",       img: "static/img/pengaturan.png",       label: "Pengaturan"      },
-      ];
 
   nav.innerHTML = items.map(item => `
     <button class="nav-item ${state.currentView === item.id ? "active" : ""}" data-view="${item.id}">

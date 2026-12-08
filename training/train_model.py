@@ -1,124 +1,91 @@
-"""
-Offline Random Forest model training for Dairy Connect using the Kaggle dataset:
-amithadityacp/cow-mastitisfrom-milk
-
-Jalankan dari root project:
-    python training/train_model.py
-
-Proses:
-1. Data Preparation  — Pandas, cleaning, numeric validation, 80/20 stratified split
-2. Model Training    — Scikit-Learn RandomForestClassifier + Accuracy, Precision, Recall, F1
-3. Model Serialization — ekspor ke models/mastitis_rf_model.joblib
-"""
-
-import glob
-import json
 import os
+import json
 import joblib
-import kagglehub
 import pandas as pd
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
-FEATURE_COLUMNS = [
-    "Day",
-    "Milk_Temperature",
-    "Milk_pH",
-    "Milk_Conductivity",
-    "Somatic_Cell_Count",
-    "Milk_Yield",
-    "Clotting",
-]
-TARGET_COLUMN = "class1"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATASET_PATH = os.path.join(BASE_DIR, "training", "cow_milk_mastitis_dataset.csv")
+MODELS_DIR = os.path.join(BASE_DIR, "models")
+MODEL_OUTPUT_PATH = os.path.join(MODELS_DIR, "mastitis_rf_model.joblib")
+METRICS_OUTPUT_PATH = os.path.join(MODELS_DIR, "model_metrics.json")
 
-# Lokasi file relatif terhadap root project (bukan folder training/)
-_THIS_DIR = os.path.dirname(os.path.abspath(__file__))
-BASE_DIR = os.path.dirname(_THIS_DIR)                           # root project
-DATASET_PATH = os.path.join(_THIS_DIR, "cow_milk_mastitis_dataset.csv")
-MODEL_DIR = os.path.join(BASE_DIR, "models")
-MODEL_PATH = os.path.join(MODEL_DIR, "mastitis_rf_model.joblib")
-METRICS_PATH = os.path.join(MODEL_DIR, "model_metrics.json")
+LABEL_NAMES = {
+    0: "Sehat",
+    1: "Sakit (Mastitis)"
+}
 
 
-def load_kaggle_dataset(local_backup_path: str) -> pd.DataFrame:
-    """Download dataset via kagglehub; fallback ke CSV lokal jika gagal."""
-    try:
-        path = kagglehub.dataset_download("amithadityacp/cow-mastitisfrom-milk")
-        csv_files = glob.glob(os.path.join(path, "*.csv"))
-        if csv_files:
-            df = pd.read_csv(csv_files[0])
-            df.to_csv(local_backup_path, index=False)
-            return df
-    except Exception as exc:
-        print(f"Peringatan: gagal mengunduh dari kagglehub ({exc}), mencoba cadangan lokal...")
+def train_and_export():
+    os.makedirs(MODELS_DIR, exist_ok=True)
 
-    if os.path.exists(local_backup_path):
-        return pd.read_csv(local_backup_path)
-    raise FileNotFoundError("Dataset Kaggle tidak ditemukan dan cadangan lokal tidak tersedia.")
+    if not os.path.exists(DATASET_PATH):
+        raise FileNotFoundError(f"Dataset tidak ditemukan di: {DATASET_PATH}")
 
-
-def train_and_export() -> dict:
-    """Latih model dan ekspor ke models/."""
-    os.makedirs(MODEL_DIR, exist_ok=True)
-
-    # 1. Data Preparation
-    df = load_kaggle_dataset(DATASET_PATH)
-    df = df.dropna().drop_duplicates().reset_index(drop=True)
+    df = pd.read_csv(DATASET_PATH)
+    df = df.dropna().drop_duplicates()
     df.columns = df.columns.str.strip()
 
-    cols_to_drop = [col for col in df.columns if col.lower() in ["cow_id", "id", "no", "index"]]
+    # Hapus kolom identitas dan 'day' agar fokus pada 6 parameter kualitas susu
+    cols_to_drop = [col for col in df.columns if col.lower() in ['cow_id', 'id', 'no', 'index', 'day']]
     if cols_to_drop:
         df = df.drop(columns=cols_to_drop)
 
-    for col in FEATURE_COLUMNS + [TARGET_COLUMN]:
-        df[col] = pd.to_numeric(df[col], errors="coerce")
-    df = df.dropna(subset=FEATURE_COLUMNS + [TARGET_COLUMN]).reset_index(drop=True)
+    target_col = 'class1' if 'class1' in df.columns else df.columns[-1]
 
-    X = df[FEATURE_COLUMNS].copy()
-    y = df[TARGET_COLUMN].astype(int)
+    X = df.drop(columns=[target_col]).copy()
+    y = df[target_col].astype(int)
 
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.20, random_state=42, stratify=y
+        X, y,
+        test_size=0.20,
+        random_state=42,
+        stratify=y
     )
 
-    # 2. Model Training
     rf_model = RandomForestClassifier(
         n_estimators=100,
         max_depth=8,
+        min_samples_leaf=5,
+        min_samples_split=10,
         random_state=42,
-        class_weight="balanced",
+        class_weight="balanced"
     )
+
     rf_model.fit(X_train, y_train)
 
     y_pred = rf_model.predict(X_test)
-    metrics = {
-        "dataset": "kaggle: amithadityacp/cow-mastitisfrom-milk",
+    accuracy = accuracy_score(y_test, y_pred)
+
+    print(f"Fitur yang digunakan ({len(X.columns)}): {list(X.columns)}")
+    print(f"Akurasi Model Keseluruhan: {accuracy * 100:.2f}%")
+    print("\nClassification Report:")
+    print(classification_report(y_test, y_pred, target_names=[LABEL_NAMES[0], LABEL_NAMES[1]]))
+
+    metrics_data = {
+        "accuracy": round(float(accuracy) * 100, 2),
         "total_samples": int(len(df)),
-        "accuracy": round(float(accuracy_score(y_test, y_pred)) * 100, 2),
-        "precision": round(float(precision_score(y_test, y_pred)) * 100, 2),
-        "recall": round(float(recall_score(y_test, y_pred)) * 100, 2),
-        "f1_score": round(float(f1_score(y_test, y_pred)) * 100, 2),
-        "n_estimators": 100,
-        "max_depth": 8,
         "train_samples": int(len(X_train)),
         "test_samples": int(len(X_test)),
+        "feature_columns": list(X.columns),
+        "confusion_matrix": confusion_matrix(y_test, y_pred).tolist()
     }
 
-    # 3. Model Serialization
-    bundle = {
+    model_bundle = {
         "model": rf_model,
-        "feature_columns": FEATURE_COLUMNS,
-        "metrics": metrics,
+        "feature_columns": list(X.columns),
+        "labels": LABEL_NAMES,
+        "metrics": metrics_data
     }
-    joblib.dump(bundle, MODEL_PATH)
-    with open(METRICS_PATH, "w", encoding="utf-8") as f:
-        json.dump(metrics, f, indent=2)
 
-    print("Model berhasil dilatih dan diekspor!")
-    print(f"Model  : {MODEL_PATH}")
-    print(f"Metrics: {json.dumps(metrics, indent=2)}")
-    return metrics
+    joblib.dump(model_bundle, MODEL_OUTPUT_PATH)
+    with open(METRICS_OUTPUT_PATH, "w") as f:
+        json.dump(metrics_data, f, indent=4)
+
+    print(f"[SUKSES] Model disimpan ke: {MODEL_OUTPUT_PATH}")
+    return model_bundle
 
 
 if __name__ == "__main__":

@@ -21,7 +21,6 @@ def get_model_bundle():
     global _MODEL_BUNDLE
     if _MODEL_BUNDLE is None:
         if not os.path.exists(MODEL_PATH):
-            # Fallback: jalankan training jika model belum ada
             import sys
             sys.path.insert(0, BASE_DIR)
             from training.train_model import train_and_export
@@ -86,13 +85,12 @@ def _build_recommendations(pred_class: int, confidence: float, symptoms: dict, m
 
 
 def predict_mastitis(payload: dict) -> dict:
-    """Run Random Forest inference using Kaggle model features."""
+    """Run Random Forest inference using Kaggle model features (6 fitur tanpa Day)."""
     bundle = get_model_bundle()
     model = bundle["model"]
     feature_columns = bundle["feature_columns"]
 
     milk_row = {
-        "Day": int(payload.get("Day", 15)),
         "Milk_Temperature": float(payload.get("Milk_Temperature", 35.5)),
         "Milk_pH": float(payload.get("Milk_pH", 6.65)),
         "Milk_Conductivity": float(payload.get("Milk_Conductivity", 4.69)),

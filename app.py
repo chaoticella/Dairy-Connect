@@ -278,13 +278,13 @@ def list_examinations():
 
     conn = get_connection()
     rows = [
-    dict(r)
-    for r in conn.execute("""
-        SELECT *
-        FROM examinations
-        WHERE archived_at IS NULL
-        ORDER BY id DESC
-    """).fetchall()
+        dict(r)
+        for r in conn.execute("""
+            SELECT *
+            FROM examinations
+            WHERE archived_at IS NULL
+            ORDER BY id DESC
+        """).fetchall()
     ]
     conn.close()
 
@@ -324,12 +324,8 @@ def create_examination():
     # Build symptom flags
     symptom_flags = {key: (1 if key in symptoms_list else 0) for key in SYMPTOM_LABELS}
 
-    # Milk physicochemical parameters (Kaggle dataset: amithadityacp/cow-mastitisfrom-milk)
+    # Milk physicochemical parameters (6 fitur tanpa Day)
     auto_milk = data.get("auto_milk_params", True)
-    try:
-        day_num = int(exam_date.split("-")[-1])
-    except Exception:
-        day_num = 15
 
     if auto_milk:
         mastitis_signals = (
@@ -355,7 +351,6 @@ def create_examination():
 
     ai_payload = {
         **symptom_flags,
-        "Day": day_num,
         "Milk_Temperature": suhu_susu,
         "Milk_pH": ph_susu,
         "Milk_Conductivity": konduktivitas,
@@ -520,6 +515,7 @@ def archive_examination(exam_id):
 
     return jsonify({"message": "Data berhasil diarsipkan."})
 
+
 @app.route("/api/examinations/<int:exam_id>/restore", methods=["PATCH"])
 @owner_required
 def restore_examination(exam_id):
@@ -549,6 +545,7 @@ def restore_examination(exam_id):
 
     return jsonify({"message": "Data berhasil dipulihkan."})
 
+
 @app.route("/api/users", methods=["GET"])
 @owner_required
 def list_users():
@@ -573,10 +570,10 @@ def create_user():
     role = data.get("role") if data.get("role") in ("owner", "perawat", "pegawai") else "pegawai"
 
     role_labels = {
-    "owner": "Owner",
-    "perawat": "Perawat",
-    "pegawai": "Peternak"
-}
+        "owner": "Owner",
+        "perawat": "Perawat",
+        "pegawai": "Peternak"
+    }
     role_label = (data.get("role_label") or role_labels[role]).strip()
     phone = (data.get("phone") or "").strip()
     farm_name = (data.get("farm_name") or "Peternakan Dairy Connect Jember").strip()
