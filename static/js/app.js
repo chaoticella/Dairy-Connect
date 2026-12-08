@@ -19,16 +19,16 @@ const state = {
 };
 
 const SYMPTOMS = [
-  { key: "demam_tinggi",           label: "Demam tinggi (suhu > 39.5°C)" },
-  { key: "produksi_susu_turun",    label: "Produksi susu menurun drastis" },
-  { key: "nafsu_makan_berkurang",  label: "Nafsu makan berkurang" },
-  { key: "pembengkakan_ambing",    label: "Pembengkakan pada ambing" },
-  { key: "lemas",                  label: "Lemas / lesu tidak beraktivitas" },
-  { key: "diare",                  label: "Diare atau feses encer" },
-  { key: "mata_berair",            label: "Mata berair / kemerahan" },
-  { key: "batuk",                  label: "Batuk berulang" },
-  { key: "luka_fisik",             label: "Luka fisik pada tubuh" },
-  { key: "pernapasan_tidak_normal",label: "Pernapasan tidak normal" },
+  { key: "demam_tinggi",            label: "Demam tinggi (suhu > 39.5°C)" },
+  { key: "produksi_susu_turun",     label: "Produksi susu menurun drastis" },
+  { key: "nafsu_makan_berkurang",   label: "Nafsu makan berkurang" },
+  { key: "pembengkakan_ambing",     label: "Pembengkakan pada ambing" },
+  { key: "lemas",                   label: "Lemas / lesu tidak beraktivitas" },
+  { key: "diare",                   label: "Diare atau feses encer" },
+  { key: "mata_berair",             label: "Mata berair / kemerahan" },
+  { key: "batuk",                   label: "Batuk berulang" },
+  { key: "luka_fisik",              label: "Luka fisik pada tubuh" },
+  { key: "pernapasan_tidak_normal", label: "Pernapasan tidak normal" },
 ];
 
 // =====================================================================
@@ -136,8 +136,8 @@ async function refreshAllData() {
     api("/api/cows"),
     api("/api/examinations"),
   ]);
-  state.dashboard  = dashData;
-  state.cows       = cowsData.cows       || [];
+  state.dashboard    = dashData;
+  state.cows         = cowsData.cows         || [];
   state.examinations = examsData.examinations || [];
 
   if (state.user.role === "owner") {
@@ -151,8 +151,32 @@ async function refreshAllData() {
 // =====================================================================
 function buildSidebarNav() {
   const nav = document.getElementById("sidebar-nav");
-  const isOwner = state.user.role === "owner";
+  const role = state.user.role;
 
+  let items = [];
+  if (role === "owner") {
+    items = [
+      { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },
+      { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"        },
+      { id: "pemeriksaan", img: "static/img/pemeriksaan.png",    label: "Pemeriksaan"      },
+      { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
+      { id: "perawatan",   img: "static/img/perawatan.png",      label: "Perawatan"        },
+      { id: "akun",        img: "static/img/manajemen akun.png", label: "Kelola Akun"      },
+    ];
+  } else if (role === "perawat") {
+    items = [
+      { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },
+      { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"        },
+      { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
+    ];
+  } else {
+    items = [
+      { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },
+      { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"        },
+      { id: "pemeriksaan", img: "static/img/pemeriksaan.png",    label: "Pemeriksaan"      },
+      { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
+    ];
+  }
   const items = isOwner
     ? [
         { id: "dashboard",   img: "static/img/ai-assistant.png",  label: "Dashboard" },
@@ -200,13 +224,16 @@ function renderCurrentView() {
   const titleEl = document.getElementById("page-title");
   const breadEl = document.getElementById("page-breadcrumb");
 
+  if (state.currentView === "pemeriksaan" && state.user.role === "perawat") {
+    return navigateTo("rekomendasi");
+  }
+
   const viewMap = {
-    dashboard:   isOwner ? ["Dashboard", "Beranda / Dashboard"]                           : ["Dashboard", "Beranda / Dashboard"],
+    dashboard:   ["Dashboard", "Beranda / Dashboard"],
     sapi:        ["Data Sapi", "Beranda / Data Sapi"],
     pemeriksaan: ["Tambah Pemeriksaan", "Pemeriksaan / Tambah Baru"],
     rekomendasi: ["Deteksi Mastitis", "Beranda / Deteksi Mastitis"],
     perawatan:   ["Perawatan Sapi", "Beranda / Perawatan"],
-    riwayat:     ["Riwayat Pemeriksaan", "Beranda / Riwayat"],
     akun:        ["Kelola Akun", "Pengaturan / Akun Pengguna"],
     profil:      ["Pengaturan", "Beranda / Pengaturan"],
     arsip:       ["Arsip Data", "Pengelolaan Data / Arsip"],
@@ -217,7 +244,7 @@ function renderCurrentView() {
   breadEl.textContent = bread;
 
   const v = state.currentView;
-  if (v === "dashboard")   isOwner ? renderOwnerDashboard() : renderPeternakDashboard();
+  if (v === "dashboard")        isOwner ? renderOwnerDashboard() : renderPeternakDashboard();
   else if (v === "sapi")        renderCowsView();
   else if (v === "pemeriksaan") renderExamFormView();
   else if (v === "rekomendasi") renderExaminationsListView(false);
@@ -225,16 +252,14 @@ function renderCurrentView() {
   else if (v === "arsip")       renderArchiveView();
   else if (v === "riwayat")     renderExaminationsListView(false);
   else if (v === "akun")        renderUsersView();
-  else if (v === "profil")      renderProfileView();
 }
 
 // =====================================================================
-// VIEW: DASHBOARD — PETERNAK (Pegawai)
+// VIEW: DASHBOARD — PETERNAK (Pegawai / Perawat)
 // =====================================================================
 function renderPeternakDashboard() {
   const container = document.getElementById("view-container");
   const d = state.dashboard || { stats: {} };
-  const s = d.stats || {};
 
   const totalSapi    = state.cows.length;
   const positifCount = state.examinations.filter(e => e.ai_prediction === 1).length;
@@ -245,8 +270,8 @@ function renderPeternakDashboard() {
   const recentRows = state.examinations.slice(0, 5);
 
   // Health breakdown — hanya Sehat dan Mastitis
-  const sehat    = state.cows.filter(c => c.current_status === "Sehat").length;
-  const mastitis = state.cows.filter(c => c.current_status === "Mastitis").length;
+  const sehat       = state.cows.filter(c => c.current_status === "Sehat").length;
+  const mastitis    = state.cows.filter(c => c.current_status === "Mastitis").length;
   const sehatPct    = totalSapi ? Math.round(sehat    / totalSapi * 100) : 0;
   const mastitisPct = totalSapi ? Math.round(mastitis / totalSapi * 100) : 0;
 
@@ -606,10 +631,10 @@ function showMastitisResultView(exam, ai) {
   const barColors = sccHistory.map(v => v > 300000 ? "#dc2626" : v > 200000 ? "#f97316" : "#16a34a");
 
   const feats = [
-    { label: "SCC",          pct: 42, color: "#004C8C" },
-    { label: "pH",           pct: 28, color: "#004C8C" },
-    { label: "Suhu",         pct: 18, color: "#61B1F2" },
-    { label: "Konduktivitas",pct: 12, color: "#61B1F2" },
+    { label: "SCC",           pct: 42, color: "#004C8C" },
+    { label: "pH",            pct: 28, color: "#004C8C" },
+    { label: "Suhu",          pct: 18, color: "#61B1F2" },
+    { label: "Konduktivitas", pct: 12, color: "#61B1F2" },
   ];
 
   container.innerHTML = `
@@ -737,7 +762,9 @@ function showMastitisResultView(exam, ai) {
           <div class="quick-action-stack">
             <button class="btn btn-ghost btn-block" onclick="window.print()"><img src="static/img/pengaturan.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-right:4px;"> Cetak Laporan</button>
             <button class="btn btn-primary btn-block" onclick="showToast('Laporan dikirim ke dokter!','success')"><img src="static/img/ai-assistant.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-right:4px;"> Kirim ke Dokter</button>
-            <button class="btn btn-success btn-block" onclick="navigateTo('pemeriksaan')"><img src="static/img/pemeriksaan.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-right:4px;"> Periksa Ulang</button>
+            ${state.user.role !== "perawat"
+              ? `<button class="btn btn-success btn-block" onclick="navigateTo('pemeriksaan')"><img src="static/img/pemeriksaan.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-right:4px;"> Periksa Ulang</button>`
+              : ""}
           </div>
         </div>
       </div>
@@ -746,7 +773,7 @@ function showMastitisResultView(exam, ai) {
 }
 
 // =====================================================================
-// VIEW: DAFTAR PEMERIKSAAN / RIWAYAT / PERAWATAN
+// VIEW: DAFTAR PEMERIKSAAN / PERAWATAN
 // =====================================================================
 function renderExaminationsListView(onlyTreatment) {
   const container = document.getElementById("view-container");
@@ -1027,6 +1054,7 @@ async function confirmRejectExam(examId) {
 function renderCowsView() {
   const container = document.getElementById("view-container");
   const isOwner = state.user.role === "owner";
+  const isPerawat = state.user.role === "perawat";
   const q = state.searchQuery.toLowerCase();
   const cows = state.cows.filter(c =>
     !q || `${c.cow_code} ${c.name} ${c.breed} ${c.owner_name}`.toLowerCase().includes(q)
@@ -1071,7 +1099,10 @@ function renderCowsView() {
                 <td><span class="badge ${statusBadgeClass(c.current_status)}">${c.current_status}</span></td>
                 <td>
                   <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                    <button class="btn btn-primary btn-sm" onclick="navigateTo('pemeriksaan',{cowId:${c.id}})">Periksa</button>
+                    ${isPerawat
+                      ? `<button class="btn btn-primary btn-sm" onclick="navigateTo('rekomendasi')">Deteksi</button>`
+                      : `<button class="btn btn-primary btn-sm" onclick="navigateTo('pemeriksaan',{cowId:${c.id}})">Periksa</button>`
+                    }
                     ${isOwner ? `<button class="btn btn-secondary btn-sm" onclick="openCowFormModal(${c.id})">Edit</button>` : ""}
                     ${isOwner ? `<button class="btn btn-danger btn-sm" onclick="deleteCow(${c.id},'${c.name}')">Hapus</button>` : ""}
                   </div>
@@ -1118,10 +1149,10 @@ function openCowFormModal(cowId = null) {
 
 async function saveCow(cowId) {
   const payload = {
-    cow_code:         document.getElementById("f-code").value,
-    name:             document.getElementById("f-name").value,
-    breed:            document.getElementById("f-breed").value,
-    birth_date:       document.getElementById("f-birth").value,
+    cow_code:          document.getElementById("f-code").value,
+    name:              document.getElementById("f-name").value,
+    breed:             document.getElementById("f-breed").value,
+    birth_date:        document.getElementById("f-birth").value,
     milk_yield_liters: Number(document.getElementById("f-yield").value),
   };
   try {
@@ -1205,10 +1236,10 @@ function openUserFormModal(userId = null) {
         <div class="form-group">
           <label>Peran</label>
           <select id="u-role" class="form-control">
-          <option value="owner" ${u && u.role==="owner" ? "selected" : ""}>Owner</option>
-          <option value="pegawai" ${!u || u.role==="pegawai" ? "selected" : ""}>Peternak</option>
-          <option value="perawat" ${u && u.role==="perawat" ? "selected" : ""}>Perawat</option>
-        </select>
+            <option value="owner" ${u && u.role==="owner" ? "selected" : ""}>Owner</option>
+            <option value="pegawai" ${!u || u.role==="pegawai" ? "selected" : ""}>Peternak</option>
+            <option value="perawat" ${u && u.role==="perawat" ? "selected" : ""}>Perawat</option>
+          </select>
         </div>
         <div class="form-group">
           <label>No. Telepon</label>
@@ -1236,101 +1267,12 @@ async function saveUser(userId) {
       showToast("Akun diperbarui.", "success");
     } else {
       await api("/api/users", { method: "POST", body: JSON.stringify(payload) });
-      showToast("Akun baru dibuat.", "success");
+      showToast("Akun baru ditambahkan.", "success");
     }
     closeModal();
     await refreshAllData();
     renderCurrentView();
   } catch (err) { showToast(err.message, "error"); }
-}
-
-// =====================================================================
-// VIEW: PROFIL / PENGATURAN
-// =====================================================================
-function renderProfileView() {
-  const container = document.getElementById("view-container");
-  const u = state.user;
-
-  const initials = u.name.split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase();
-
-  container.innerHTML = `
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;max-width:800px;">
-      <div class="card card-body">
-        <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;">
-          <div class="profile-avatar-lg">${initials}</div>
-          <div>
-            <div style="font-size:1.1rem;font-weight:800;">${u.name}</div>
-            <div class="text-muted text-sm">${u.email}</div>
-            <span class="badge ${u.role === "owner" ? "badge-blue" : "badge-green"}" style="margin-top:4px;">${u.role_label}</span>
-          </div>
-        </div>
-
-        <form id="profile-form">
-          <div class="form-group mb-3">
-            <label>Nama Lengkap</label>
-            <input type="text" id="p-name" class="form-control" value="${u.name}" required />
-          </div>
-          <div class="form-group mb-3">
-            <label>Email</label>
-            <input type="email" class="form-control" value="${u.email}" readonly style="background:#f8fafc;" />
-          </div>
-          <div class="form-group mb-3">
-            <label>No. Telepon</label>
-            <input type="text" id="p-phone" class="form-control" value="${u.phone || ""}" />
-          </div>
-          <div class="form-group mb-3">
-            <label>Nama Peternakan</label>
-            <input type="text" id="p-farm" class="form-control" value="${u.farm_name || ""}" />
-          </div>
-          <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
-        </form>
-      </div>
-
-      <div class="card card-body">
-        <div class="card-title mb-3" style="margin-bottom:14px;">Informasi Sistem</div>
-        <div class="divider" style="margin:0 0 14px;"></div>
-        <div style="font-size:0.85rem;display:flex;flex-direction:column;gap:10px;">
-          <div style="display:flex;justify-content:space-between;">
-            <span class="text-muted">Model AI</span>
-            <strong>Random Forest v2.4</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between;">
-            <span class="text-muted">Akurasi Model</span>
-            <strong class="text-green">${state.dashboard && state.dashboard.model_metrics ? state.dashboard.model_metrics.accuracy : 95.2}%</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between;">
-            <span class="text-muted">Total Sapi</span>
-            <strong>${state.cows.length}</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between;">
-            <span class="text-muted">Total Pemeriksaan</span>
-            <strong>${state.examinations.length}</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between;">
-            <span class="text-muted">Positif Mastitis</span>
-            <strong class="text-red">${state.examinations.filter(e => e.ai_prediction===1).length}</strong>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-
-  document.getElementById("profile-form").addEventListener("submit", async e => {
-    e.preventDefault();
-    try {
-      const res = await api(`/api/users/${u.id}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          name:      document.getElementById("p-name").value,
-          phone:     document.getElementById("p-phone").value,
-          farm_name: document.getElementById("p-farm").value,
-        }),
-      });
-      state.user = res.user;
-      document.getElementById("sidebar-user-name").textContent = state.user.name;
-      showToast("Profil diperbarui.", "success");
-    } catch (err) { showToast(err.message, "error"); }
-  });
 }
 
 // =====================================================================
@@ -1380,10 +1322,11 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   document.getElementById("demo-perawat").addEventListener("click", () => {
-    document.getElementById("login-email").value = "perawat@dairyconnect.id";
+    document.getElementById("login-email").value    = "perawat@dairyconnect.id";
     document.getElementById("login-password").value = "perawat123";
     document.getElementById("login-email").focus();
   });
+
   // Logout
   document.getElementById("logout-btn").addEventListener("click", async () => {
     try { await api("/api/logout", { method: "POST" }); } catch (_) {}
