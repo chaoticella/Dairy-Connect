@@ -158,7 +158,6 @@ function buildSidebarNav() {
     items = [
       { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },
       { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"        },
-      { id: "pemeriksaan", img: "static/img/pemeriksaan.png",    label: "Pemeriksaan"      },
       { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
       { id: "perawatan",   img: "static/img/perawatan.png",      label: "Perawatan"        },
       { id: "akun",        img: "static/img/manajemen akun.png", label: "Kelola Akun"      },
@@ -206,9 +205,9 @@ function renderCurrentView() {
   const titleEl = document.getElementById("page-title");
   const breadEl = document.getElementById("page-breadcrumb");
 
-  if (state.currentView === "pemeriksaan" && state.user.role === "perawat") {
-    return navigateTo("rekomendasi");
-  }
+  if (state.currentView === "pemeriksaan" && state.user.role !== "pegawai") {
+  return navigateTo("rekomendasi");
+}
 
   const viewMap = {
     dashboard:   ["Dashboard", "Beranda / Dashboard"],
@@ -284,17 +283,8 @@ function renderPeternakDashboard() {
         <div class="stat-card-left">
           <div class="stat-card-label">Positif Mastitis</div>
           <div class="stat-card-value">${positifCount}</div>
-          <div class="stat-card-sub ${pct >= 10 ? "red" : "amber"}">${pct}% dari total ${pct >= 10 ? "⚠" : ""}</div>
         </div>
         <div class="stat-card-icon stat-icon-red"><img src="static/img/mastitis.png" alt="" class="stat-icon-img" /></div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-card-left">
-          <div class="stat-card-label">Akurasi Model</div>
-          <div class="stat-card-value" style="color:var(--navy)">${d.model_metrics && d.model_metrics.accuracy ? d.model_metrics.accuracy : 95.2}%</div>
-          <div class="stat-card-sub navy">Random Forest</div>
-        </div>
-        <div class="stat-card-icon stat-icon-amber"><img src="static/img/ai-assistant.png" alt="" class="stat-icon-img" /></div>
       </div>
     </div>
 
@@ -645,14 +635,6 @@ function showMastitisResultView(exam, ai) {
           <div class="mastitis-result-label ${isPositif ? "positive" : "negative"}">
             ${isPositif ? "POSITIF MASTITIS" : "NON-MASTITIS"}
           </div>
-          <div class="confidence-row">
-            Tingkat Kepercayaan: <span class="confidence-val">${confPct}%</span>
-          </div>
-          <div style="max-width:360px;margin:0 auto;">
-            <div class="conf-bar-track" style="--mask:${maskRight}%">
-              <div style="position:absolute;top:0;right:0;bottom:0;width:${maskRight}%;background:rgba(240,247,255,0.65);border-radius:999px;"></div>
-            </div>
-          </div>
         </div>
 
         <!-- Metric chips -->
@@ -764,8 +746,8 @@ function renderExaminationsListView(onlyTreatment) {
 
   let list = [...state.examinations];
   if (onlyTreatment) {
-    list = list.filter(e => e.ai_status === "Disetujui" || e.ai_status === "Selesai");
-  } else if (state.aiFilterStatus) {
+  list = list.filter(e => e.ai_prediction === 1 || e.ai_status === "Selesai");
+} else if (state.aiFilterStatus) {
     list = list.filter(e => e.ai_status === state.aiFilterStatus);
   }
   if (q) {
@@ -775,8 +757,8 @@ function renderExaminationsListView(onlyTreatment) {
   }
 
   const filters = onlyTreatment
-    ? ["", "Disetujui", "Selesai"]
-    : ["", "Menunggu", "Disetujui", "Selesai", "Ditolak"];
+    ? ["", "Selesai"]
+    : ["", "Menunggu Deteksi", "Selesai"];
 
   container.innerHTML = `
     <div class="filter-bar">
@@ -801,7 +783,6 @@ function renderExaminationsListView(onlyTreatment) {
               <th>Nama Sapi</th>
               <th>Gejala</th>
               <th>Hasil AI</th>
-              <th>Kepercayaan</th>
               <th>Rekomendasi</th>
               <th>Tanggal</th>
               <th>Status</th>
@@ -818,7 +799,6 @@ function renderExaminationsListView(onlyTreatment) {
                     <td>
                       <span class="badge ${r.ai_prediction === 1 ? "badge-red" : "badge-green"}">${r.ai_label}</span>
                     </td>
-                    <td><strong>${r.confidence_score}%</strong></td>
                     <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${r.recommendation_summary}">${r.recommendation_summary}</td>
                     <td>${fmtDate(r.exam_date)}</td>
                     <td><span class="badge ${statusBadgeClass(r.ai_status)}">${r.ai_status}</span></td>
@@ -835,7 +815,7 @@ function renderExaminationsListView(onlyTreatment) {
                                 </div>
                               </td>
                             </tr>`).join("")
-                        : `<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--text-muted);">Tidak ada data yang sesuai filter.</td></tr>`
+                        : `<tr><td colspan="8" style="text-align:center;padding:28px;color:var(--text-muted);">Tidak ada data yang sesuai filter.</td></tr>`
                       }
                     </tbody>
                   </table>
@@ -957,14 +937,9 @@ function openExamDetail(examId) {
   const stepsHtml = (ex.recommendation_steps || [])
     .map((s, i) => `<li style="margin-bottom:5px;"><strong>${i+1}.</strong> ${s}</li>`).join("");
 
-  const footer = [];
-  if (isOwner && ex.ai_status === "Menunggu") {
-    footer.push(`<button class="btn btn-danger" onclick="promptRejectExam(${ex.id})">Tolak</button>`);
-    footer.push(`<button class="btn btn-success" onclick="updateExamStatus(${ex.id},'Disetujui',true)">Setujui Perawatan</button>`);
-  } else if (isOwner && ex.ai_status === "Disetujui") {
-    footer.push(`<button class="btn btn-primary" onclick="updateExamStatus(${ex.id},'Selesai',true)">Tandai Selesai</button>`);
-  }
-  footer.push(`<button class="btn btn-ghost" onclick="closeModal()">Tutup</button>`);
+  const footer = [
+    `<button class="btn btn-ghost" onclick="closeModal()">Tutup</button>`,
+  ];
 
   openModal(
     `Detail Pemeriksaan — ${ex.cow_code} (${ex.cow_name})`,
@@ -977,7 +952,6 @@ function openExamDetail(examId) {
         <div><span class="text-muted">Suhu Susu</span><div class="font-bold">${ex.suhu_susu}°C</div></div>
         <div><span class="text-muted">Konduktivitas</span><div class="font-bold">${ex.konduktivitas_listrik} mS/cm</div></div>
         <div><span class="text-muted">Klasifikasi AI</span><div><span class="badge ${ex.ai_prediction===1?"badge-red":"badge-green"}">${ex.ai_label}</span></div></div>
-        <div><span class="text-muted">Kepercayaan</span><div class="font-bold">${ex.confidence_score}%</div></div>
         <div><span class="text-muted">Kategori</span><div class="font-bold">${ex.severity}</div></div>
         <div><span class="text-muted">Status</span><div><span class="badge ${statusBadgeClass(ex.ai_status)}">${ex.ai_status}</span></div></div>
       </div>
@@ -1000,33 +974,6 @@ async function updateExamStatus(examId, aiStatus, shouldClose = false) {
     await refreshAllData();
     renderCurrentView();
     showToast(`Status diperbarui: ${aiStatus}`, "success");
-  } catch (err) { showToast(err.message, "error"); }
-}
-
-function promptRejectExam(examId) {
-  openModal(
-    "Tolak Rekomendasi AI",
-    `<div class="form-group">
-      <label>Alasan Penolakan *</label>
-      <textarea id="reject-reason" class="form-control" rows="3" placeholder="Contoh: Gejala mengarah ke gangguan pencernaan ringan..."></textarea>
-    </div>`,
-    `<button class="btn btn-ghost" onclick="closeModal()">Batal</button>
-     <button class="btn btn-danger" onclick="confirmRejectExam(${examId})">Konfirmasi Tolak</button>`
-  );
-}
-
-async function confirmRejectExam(examId) {
-  const reason = document.getElementById("reject-reason").value.trim();
-  if (!reason) { showToast("Isi alasan penolakan.", "error"); return; }
-  try {
-    await api(`/api/examinations/${examId}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ ai_status: "Ditolak", rejection_reason: reason }),
-    });
-    closeModal();
-    await refreshAllData();
-    renderCurrentView();
-    showToast("Rekomendasi ditolak.");
   } catch (err) { showToast(err.message, "error"); }
 }
 
@@ -1081,10 +1028,12 @@ function renderCowsView() {
                 <td><span class="badge ${statusBadgeClass(c.current_status)}">${c.current_status}</span></td>
                 <td>
                   <div style="display:flex;gap:5px;flex-wrap:wrap;">
+                    ${state.user.role === "pegawai"
+                      ? `<button class="btn btn-primary btn-sm" onclick="navigateTo('pemeriksaan',{cowId:${c.id}})">Periksa</button>`
+                      : ""}
                     ${isPerawat
                       ? `<button class="btn btn-primary btn-sm" onclick="navigateTo('rekomendasi')">Deteksi</button>`
-                      : `<button class="btn btn-primary btn-sm" onclick="navigateTo('pemeriksaan',{cowId:${c.id}})">Periksa</button>`
-                    }
+                      : ""}
                     ${isOwner ? `<button class="btn btn-secondary btn-sm" onclick="openCowFormModal(${c.id})">Edit</button>` : ""}
                     ${isOwner ? `<button class="btn btn-danger btn-sm" onclick="deleteCow(${c.id},'${c.name}')">Hapus</button>` : ""}
                   </div>

@@ -315,6 +315,9 @@ def create_examination():
     if not cow_id:
         return jsonify({"error": "Pilih sapi terlebih dahulu."}), 400
 
+    if session.get("user_role") != "pegawai":
+        return jsonify({"error": "Akses ditolak. Hanya Peternak yang dapat menambah pemeriksaan."}), 403
+
     conn = get_connection()
     cow = conn.execute("SELECT * FROM cows WHERE id = ?", (cow_id,)).fetchone()
     if not cow:
@@ -421,14 +424,10 @@ def create_examination():
 
 
 @app.route("/api/examinations/<int:exam_id>/status", methods=["PATCH"])
-@owner_required
 def update_examination_status(exam_id):
     data = request.get_json(silent=True) or {}
     new_status = (data.get("ai_status") or "").strip()
     rejection_reason = (data.get("rejection_reason") or "").strip()
-
-    if new_status not in ("Menunggu", "Disetujui", "Selesai", "Ditolak"):
-        return jsonify({"error": "Status tidak valid."}), 400
 
     conn = get_connection()
     exam = conn.execute("SELECT * FROM examinations WHERE id = ?", (exam_id,)).fetchone()
