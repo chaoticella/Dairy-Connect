@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DairyConnect — Sistem Deteksi Mastitis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="static/css/styles.css" />
+</head>
+<body>
+
+<!-- ================================================================
+     LOGIN PAGE
+     ================================================================ -->
+<div id="login-view" class="login-page">
+
+  <!-- Left hero panel -->
+  <div class="login-hero">
+    <div class="lh-circle lh-c1"></div>
+    <div class="lh-circle lh-c2"></div>
+    <div class="lh-circle lh-c3"></div>
+
+    <div class="lh-brand">
+      <div class="lh-logo">
+        <img src="static/img/image-removebg-preview (15) 1.png" alt="DairyConnect Logo" class="lh-logo-img" />
+      </div>
+      <span class="lh-brand-name">DairyConnect</span>
+    </div>
+
+    <div class="lh-content">
+      <div class="lh-pill">
+        <img src="static/img/sapi.png" alt="" class="pill-icon" />
+        Sistem Deteksi Mastitis
+      </div>
+      <h1 class="lh-title">Deteksi Mastitis<br />Lebih Cepat &amp;<br />Akurat</h1>
+      <p class="lh-desc">
+        Platform berbasis AI dengan Random Forest untuk mendeteksi penyakit mastitis pada sapi perah secara real-time dengan akurasi tinggi.
+      </p>
+    </div>
+
+    <div class="lh-stats">
+      <div>
+        <div class="lh-stat-val" id="login-accuracy">95%</div>
+        <div class="lh-stat-lbl">Akurasi Model</div>
+      </div>
+      <div>
+        <div class="lh-stat-val">1.200+</div>
+        <div class="lh-stat-lbl">Sapi Terdeteksi</div>
+      </div>
+      <div>
+        <div class="lh-stat-val">50+</div>
+        <div class="lh-stat-lbl">Peternakan</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right form panel -->
+  <div class="login-form-panel">
+    <div class="login-form-inner">
+      <p class="lf-welcome">Selamat Datang! 👋</p>
+      <h2 class="lf-title">Masuk ke Akun Anda</h2>
+      <p class="lf-sub">Masukkan email dan kata sandi untuk melanjutkan ke dashboard</p>
+
+      <form id="login-form" novalidate>
+        <div class="form-group mb-3">
+          <label for="login-email">Alamat Email</label>
+          <div class="lf-input-wrap">
+            <span class="lf-input-icon">✉️</span>
+            <input type="email" id="login-email" class="form-control"
+                   placeholder="nama@peternakan.id" autocomplete="email" />
+          </div>
+        </div>
+
+        <div class="form-group mb-2">
+          <label for="login-password">Kata Sandi</label>
+          <div class="lf-input-wrap">
+            <span class="lf-input-icon">🔒</span>
+            <input type="password" id="login-password" class="form-control"
+                   placeholder="••••••••" autocomplete="current-password" />
+            <button type="button" id="toggle-pw" class="lf-eye-btn" title="Tampilkan">👁</button>
+          </div>
+        </div>
+
+        <div class="lf-forgot-row">
+          <a href="#" class="lf-forgot">Lupa kata sandi?</a>
+        </div>
+
+        <div id="login-error" class="login-error hidden"></div>
+
+        <button type="submit" class="btn btn-primary btn-block btn-lg" style="border-radius:10px;">
+          Masuk Sekarang →
+        </button>
+      </form>
+
+      <div class="login-divider"><span>Akun Demo</span></div>
+
+      <!-- Kartu dummy credentials — klik untuk auto-fill -->
+      <div class="demo-accounts">
+        <button type="button" class="demo-account-card" id="demo-owner">
+          <img src="static/img/owner.png" alt="Owner" class="demo-account-img" />
+          <div class="demo-account-info">
+            <div class="demo-account-role">Owner</div>
+            <div class="demo-account-email">owner@dairyconnect.id</div>
+            <div class="demo-account-pass">Kata sandi: owner123</div>
+          </div>
+          <div class="demo-account-hint">Klik untuk isi</div>
+        </button>
+        <button type="button" class="demo-account-card" id="demo-pegawai">
+          <img src="static/img/pegawai.png" alt="Pegawai" class="demo-account-img" />
+          <div class="demo-account-info">
+            <div class="demo-account-role">Peternak</div>
+            <div class="demo-account-email">peternak@dairyconnect.id</div>
+            <div class="demo-account-pass">Kata sandi: pegawai123</div>
+          </div>
+          <div class="demo-account-hint">Klik untuk isi</div>
+        </button>
+        <button type="button" class="demo-account-card" id="demo-perawat">
+        <img src="static/img/pegawai.png" alt="Perawat" class="demo-account-img" />
+        <div class="demo-account-info">
+          <div class="demo-account-role">Perawat</div>
+          <div class="demo-account-email">perawat@dairyconnect.id</div>
+          <div class="demo-account-pass">Kata sandi: perawat123</div>
+        </div>
+        <div class="demo-account-hint">Klik untuk isi</div>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ================================================================
+     APP SHELL
+     ================================================================ -->
+<div id="app-shell" class="app-shell hidden">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="sidebar-logo">
+        <img src="static/img/image-removebg-preview (15) 1.png" alt="Logo" class="sidebar-logo-img" />
+      </div>
+      <div>
+        <div class="sidebar-brand-name">DairyConnect</div>
+        <div class="sidebar-brand-sub">Random Forest AI</div>
+      </div>
+    </div>
+
+    <div class="sidebar-section-label">ACTIVE</div>
+
+    <nav id="sidebar-nav" class="sidebar-nav">
+      <!-- Filled by JS -->
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="sidebar-avatar">AF</div>
+        <div>
+          <div class="user-name"  id="sidebar-user-name">Ahmad Fauzi</div>
+          <div class="user-role"  id="sidebar-user-role">Peternak</div>
+        </div>
+      </div>
+      <button id="logout-btn" class="btn btn-logout">Keluar</button>
+    </div>
+  </aside>
+
+  <!-- Main workspace -->
+  <main class="main-content">
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-title" id="page-title">Dashboard</h1>
+        <p class="page-breadcrumb" id="page-breadcrumb">Beranda / Dashboard</p>
+      </div>
+      <div class="topbar-right">
+        <button id="notif-btn" class="notif-btn" title="Notifikasi">
+          🔔
+          <span class="notif-badge" id="notif-count">3</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="view-container" class="view-container">
+      <!-- Views rendered by JS -->
+    </div>
+  </main>
+</div>
+
+
+<!-- ================================================================
+     MODAL
+     ================================================================ -->
+<div id="modal-overlay" class="modal-overlay hidden">
+  <div class="modal-box" id="modal-box">
+    <div class="modal-header">
+      <h3 id="modal-title">Detail</h3>
+      <button id="modal-close-btn" class="modal-close">&times;</button>
+    </div>
+    <div id="modal-body" class="modal-body"></div>
+    <div id="modal-footer" class="modal-footer"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast hidden"></div>
+
+<script src="static/js/app.js"></script>
+</body>
+</html>

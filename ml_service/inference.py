@@ -1,7 +1,10 @@
 """
-AI Inference Service Layer (Section 3.1.3).
-Loads the serialized Random Forest model (.joblib) trained on Kaggle dataset
-(amithadityacp/cow-mastitisfrom-milk) and runs mastitis prediction + recommendation mapping.
+AI Inference Service Layer.
+Memuat model Random Forest (.joblib) yang dilatih dari dataset Kaggle
+(amithadityacp/cow-mastitisfrom-milk) dan menjalankan prediksi mastitis
+beserta pemetaan rekomendasi perawatan.
+
+Jika model belum ada, otomatis menjalankan training/train_model.py sebagai fallback.
 """
 
 import os
@@ -18,7 +21,10 @@ def get_model_bundle():
     global _MODEL_BUNDLE
     if _MODEL_BUNDLE is None:
         if not os.path.exists(MODEL_PATH):
-            from ml_service.train_model import train_and_export
+            # Fallback: jalankan training jika model belum ada
+            import sys
+            sys.path.insert(0, BASE_DIR)
+            from training.train_model import train_and_export
             train_and_export()
         _MODEL_BUNDLE = joblib.load(MODEL_PATH)
     return _MODEL_BUNDLE
@@ -29,56 +35,48 @@ def get_model_metrics() -> dict:
     return bundle.get("metrics", {})
 
 
+LABEL_NAMES = {
+    0: "Sehat",
+    1: "Sakit (Mastitis)",
+}
+
+
 def _build_recommendations(pred_class: int, confidence: float, symptoms: dict, milk_row: dict) -> dict:
-    """Match AI classification result with relevant treatment recommendations (Section 3.1.2)."""
-    swelling = symptoms.get("pembengkakan_ambing", 0) == 1
-    fever = symptoms.get("demam_tinggi", 0) == 1
-    milk_drop = symptoms.get("produksi_susu_turun", 0) == 1
-    weakness = symptoms.get("lemas", 0) == 1
-    respiratory = symptoms.get("pernapasan_tidak_normal", 0) == 1 or symptoms.get("batuk", 0) == 1
-    diarrhea = symptoms.get("diare", 0) == 1
-    wound = symptoms.get("luka_fisik", 0) == 1
+    """Memberikan rekomendasi SOP peternakan & tindakan medis berdasarkan hasil klasifikasi dan parameter susu."""
     clotting = milk_row.get("Clotting", 0) == 1
+    scc = milk_row.get("Somatic_Cell_Count", 0)
+    milk_ph = milk_row.get("Milk_pH", 0)
 
     if pred_class == 1:
-        if (fever and swelling and milk_drop) or clotting or confidence >= 85:
-            severity = "Mastitis Klinis (Tinggi)"
-            summary = "Antibiotik amoksilin 3x sehari, isolasi kandang, kompres ambing"
-            steps = [
-                "Isolasi sapi ke kandang terpisah untuk mencegah penularan ke sapi lain.",
-                "Berikan antibiotik intramamari / sistemik (mis. amoksilin) sesuai dosis dokter hewan.",
-                "Lakukan kompres hangat pada ambing yang bengkak selama 15 menit, 2-3x sehari.",
-                "Perah susu secara terpisah dan buang susu dari kuartir ambing yang terinfeksi / menggumpal.",
-                "Segera hubungi dokter hewan untuk pemeriksaan lanjutan dan konfirmasi medis.",
-            ]
-        else:
-            severity = "Indikasi Mastitis Subklinis (Sedang)"
-            summary = "Kompres hangat pada ambing, antibiotik topikal, uji CMT berkala"
-            steps = [
-                "Lakukan kompres hangat pada kelenjar ambing dan jaga kebersihan area puting (teat dipping).",
-                "Oleskan salep antibiotik topikal pada ambing sesuai anjuran tenaga kesehatan hewan.",
-                "Pantau pH, suhu, konduktivitas listrik, dan volume produksi susu setiap sesi pemerahan.",
-                "Lakukan uji California Mastitis Test (CMT) ulang dalam 24-48 jam.",
-            ]
+        severity = "Mastitis Klinis (Tinggi)" if (clotting or scc > 400 or confidence >= 85) else "Sakit (Mastitis)"
+        summary = "Isolasi sapi, perah paling terakhir, stripping 3-4x/hari, post-milking teat dipping iodine, dan konsultasi dokter hewan."
+        steps = [
+            "Pisahkan sapi dari kelompok sehat untuk mencegah penularan silang.",
+            "Perah sapi ini paling terakhir setelah semua sapi sehat selesai diperah.",
+            "Susu dari ambing yang terinfeksi TIDAK BOLEH dicampur ke tangki penampungan atau dikonsumsi.",
+            "Lakukan stripping (pengurasan susu tuntas secara manual) 3-4 kali sehari.",
+            "Kompres ambing dengan air hangat jika terdapat pembengkakan/pengerasan pada kuartir.",
+            "Konsultasikan dengan dokter hewan untuk pemberian antibiotik intramamari atau obat antiinflamasi.",
+        ]
+        if clotting:
+            steps.append("[Spesifik] Ditemukan gumpalan (clotting) pada susu, menandakan mastitis telah mencapai tingkat klinis.")
+        if scc > 400:
+            steps.append(f"[Spesifik] Nilai SCC sangat tinggi ({scc}), respons kekebalan leukosit sedang aktif melawan patogen.")
+        if milk_ph > 6.8:
+            steps.append(f"[Spesifik] pH susu cenderung basa ({milk_ph}), menandakan permeabilitas kapiler ambing terganggu.")
+        steps.extend([
+            "Lakukan post-milking teat dipping dengan cairan antiseptik (iodine 0.5% - 1%) setelah pemerahan.",
+            "Sterilkan mesin perah atau tangan pemerah dengan disinfektan sebelum memerah sapi lain.",
+        ])
     else:
-        symptom_count = sum(int(v) for v in symptoms.values())
-        if symptom_count >= 2 or weakness or diarrhea or respiratory or wound:
-            severity = "Non-Mastitis (Perlu Pemantauan)"
-            summary = "Suplemen vitamin B kompleks, pakan bernutrisi, pantau suhu tubuh"
-            steps = [
-                "Parameter susu tidak menunjukkan indikasi mastitis, namun sapi memiliki gejala fisik lain.",
-                "Berikan pakan bernutrisi tinggi, air minum bersih ad libitum, dan suplemen vitamin.",
-                "Pantau kondisi fisik dan nafsu makan selama 24 jam ke depan.",
-                "Jika gejala (seperti demam, diare, atau sesak napas) berlanjut, konsultasikan ke dokter hewan.",
-            ]
-        else:
-            severity = "Sehat / Normal"
-            summary = "Pemantauan rutin, jaga sanitasi kandang dan kebersihan pemerahan"
-            steps = [
-                "Kondisi sapi dan parameter susu terpantau normal tanpa indikasi mastitis.",
-                "Pertahankan kebersihan kandang, alat perah, dan prosedur teat dipping pasca-perah.",
-                "Lanjutkan pencatatan produksi susu harian secara berkala.",
-            ]
+        severity = "Sehat"
+        summary = "Pertahankan pre/post-dipping, jaga kebersihan alas kandang, dan lakukan uji CMT/SCC berkala."
+        steps = [
+            "Pertahankan prosedur pre-dipping dan post-dipping puting setiap sesi pemerahan.",
+            "Jaga kebersihan dan kekeringan alas kandang (bedding) untuk meminimalkan kontaminasi bakteri lingkungan.",
+            "Rutin lakukan uji California Mastitis Test (CMT) atau monitor Somatic Cell Count (SCC) bulanan.",
+            "Kalibrasi mesin perah secara berkala agar tekanan vakum tidak merusak jaringan puting.",
+        ]
 
     return {
         "severity": severity,
@@ -127,7 +125,7 @@ def predict_mastitis(payload: dict) -> dict:
 
     return {
         "prediction": pred_class,
-        "label": "Indikasi Mastitis" if pred_class == 1 else "Normal / Non-Mastitis",
+        "label": LABEL_NAMES.get(pred_class, "Sehat"),
         "confidence_score": confidence_score,
         "mastitis_probability": round(mastitis_prob, 1),
         "severity": rec["severity"],

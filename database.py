@@ -21,19 +21,38 @@ def init_db():
     conn = get_connection()
     cur = conn.cursor()
 
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            role TEXT NOT NULL CHECK(role IN ('owner', 'pegawai')),
-            role_label TEXT NOT NULL,
-            phone TEXT DEFAULT '',
-            farm_name TEXT DEFAULT 'Peternakan Maju Jaya',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
+    
+    # Migrasi role users: menambahkan role perawat
+    table_info = cur.execute(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='users'"
+    ).fetchone()
+
+    if table_info and "'perawat'" not in table_info["sql"]:
+        cur.execute("""
+            CREATE TABLE users_new (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                email TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                role TEXT NOT NULL CHECK(role IN ('owner', 'perawat', 'pegawai')),
+                role_label TEXT NOT NULL,
+                phone TEXT DEFAULT '',
+                farm_name TEXT DEFAULT 'Peternakan Maju Jaya',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        cur.execute("""
+            INSERT INTO users_new
+            (id, name, email, password_hash, role, role_label,
+             phone, farm_name, created_at)
+            SELECT id, name, email, password_hash, role, role_label,
+                   phone, farm_name, created_at
+            FROM users
+        """)
+
+        cur.execute("DROP TABLE users")
+        cur.execute("ALTER TABLE users_new RENAME TO users")
 
     cur.execute("""
         CREATE TABLE IF NOT EXISTS cows (
@@ -115,12 +134,12 @@ def init_db():
     if cow_count == 0:
         cows = [
             ("A001", "Bella", "FH - Fries Holland", "12 Januari 2022", "Ahmad Fauzi", "Sehat", "21 Nov 2026", 24.5),
-            ("A002", "Molly", "FH - Fries Holland", "05 Maret 2021", "Ahmad Fauzi", "Perlu Perhatian", "21 Nov 2026", 15.2),
+            ("A002", "Molly", "FH - Fries Holland", "05 Maret 2021", "Ahmad Fauzi", "Mastitis", "21 Nov 2026", 15.2),
             ("A003", "Daisy", "Jersey", "18 Juli 2022", "Ahmad Fauzi", "Sehat", "18 Nov 2026", 21.0),
-            ("A004", "Rosa", "FH - Fries Holland", "22 September 2021", "Ahmad Fauzi", "Dalam Perawatan", "20 Nov 2026", 17.8),
+            ("A004", "Rosa", "FH - Fries Holland", "22 September 2021", "Ahmad Fauzi", "Mastitis", "20 Nov 2026", 17.8),
             ("A005", "Luna", "Simmental Perah", "03 Februari 2023", "Ahmad Fauzi", "Sehat", "12 Nov 2026", 22.1),
             ("A006", "Stella", "FH - Fries Holland", "14 Agustus 2022", "Ahmad Fauzi", "Sehat", "14 Nov 2026", 23.4),
-            ("A008", "Nana", "Jersey", "29 November 2021", "Ahmad Fauzi", "Perlu Perhatian", "17 Nov 2026", 18.6),
+            ("A008", "Nana", "Jersey", "29 November 2021", "Ahmad Fauzi", "Mastitis", "17 Nov 2026", 18.6),
         ]
         cur.executemany(
             """

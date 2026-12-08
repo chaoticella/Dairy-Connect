@@ -17,7 +17,17 @@ from ml_service.inference import predict_mastitis, get_model_metrics
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
 app.secret_key = os.environ.get("DAIRY_CONNECT_SECRET", "dairy-connect-unej-2026-secret")
-CORS(app, supports_credentials=True)
+
+# Izinkan akses dari Live Server (5500) maupun origin lain di development
+CORS(app, supports_credentials=True, origins=[
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
+    "http://127.0.0.1:5000",
+    "http://localhost:5000",
+])
+
+# Inisialisasi DB selalu saat modul dimuat (bukan hanya saat __main__)
+init_db()
 
 SYMPTOM_LABELS = {
     "demam_tinggi": "Demam tinggi",
@@ -59,7 +69,7 @@ def _row_to_dict(row):
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return app.send_static_file("index.html")
 
 
 @app.route("/api/health", methods=["GET"])
@@ -149,7 +159,7 @@ def get_dashboard():
     selesai = sum(1 for e in exams if e["ai_status"] == "Selesai")
     ditolak = sum(1 for e in exams if e["ai_status"] == "Ditolak")
 
-    attention_cows = [c for c in cows if c["current_status"] in ("Perlu Perhatian", "Dalam Perawatan")]
+    attention_cows = [c for c in cows if c["current_status"] == "Mastitis"]
     priority_cow = attention_cows[0] if attention_cows else (cows[0] if cows else None)
 
     return jsonify({
@@ -179,8 +189,10 @@ def list_cows():
 
 
 @app.route("/api/cows", methods=["POST"])
-@owner_required
+@login_required
 def create_cow():
+    if session.get("user_role") not in ("owner", "pegawai"):
+        return jsonify({"error": "Akses ditolak. Hanya Owner dan Peternak yang dapat menambahkan sapi."}), 403
     data = request.get_json(silent=True) or {}
     cow_code = (data.get("cow_code") or "").strip().upper()
     name = (data.get("name") or "").strip()
@@ -352,7 +364,7 @@ def create_examination():
     if not symptoms_summary:
         symptoms_summary = "Pemeriksaan rutin (tidak ada gejala)"
 
-    new_cow_status = "Perlu Perhatian" if ai_result["prediction"] == 1 else "Sehat"
+    new_cow_status = "Mastitis" if ai_result["prediction"] == 1 else "Sehat"
 
     cur = conn.cursor()
     cur.execute(
@@ -422,7 +434,7 @@ def update_examination_status(exam_id):
         return jsonify({"error": "Data pemeriksaan tidak ditemukan."}), 404
 
     exam_status = "Diproses" if new_status == "Disetujui" else ("Selesai" if new_status in ("Selesai", "Ditolak") else "Terkirim")
-    cow_status = "Dalam Perawatan" if new_status == "Disetujui" else ("Sehat" if new_status == "Selesai" else "Perlu Perhatian")
+    cow_status = "Mastitis" if new_status == "Disetujui" else "Sehat"
 
     conn.execute(
         """
@@ -462,8 +474,14 @@ def create_user():
     name = (data.get("name") or "").strip()
     email = (data.get("email") or "").strip().lower()
     password = data.get("password") or "pegawai123"
-    role = data.get("role") if data.get("role") in ("owner", "pegawai") else "pegawai"
-    role_label = (data.get("role_label") or ("Owner / Perawat" if role == "owner" else "Peternak (Pegawai)")).strip()
+    role = data.get("role") if data.get("role") in ("owner", "perawat", "pegawai") else "pegawai"
+
+    role_labels = {
+    "owner": "Owner",
+    "perawat": "Perawat",
+    "pegawai": "Peternak"
+}
+    role_label = (data.get("role_label") or role_labels[role]).strip()
     phone = (data.get("phone") or "").strip()
     farm_name = (data.get("farm_name") or "Peternakan Dairy Connect Jember").strip()
 
@@ -513,9 +531,16 @@ def update_user(user_id):
     farm_name = (data.get("farm_name") or existing["farm_name"]).strip()
     role = existing["role"]
     role_label = existing["role_label"]
-    if session.get("user_role") == "owner" and data.get("role") in ("owner", "pegawai"):
+    if session.get("user_role") == "owner" and data.get("role") in ("owner", "perawat", "pegawai"):
         role = data["role"]
-        role_label = (data.get("role_label") or ("Owner / Perawat" if role == "owner" else "Peternak (Pegawai)")).strip()
+
+    role_labels = {
+        "owner": "Owner",
+        "perawat": "Perawat",
+        "pegawai": "Peternak"
+    }
+
+    role_label = (data.get("role_label") or role_labels[role]).strip()
 
     conn.execute(
         "UPDATE users SET name = ?, phone = ?, farm_name = ?, role = ?, role_label = ? WHERE id = ?",

@@ -58,9 +58,17 @@ ENV/
 env.bak/
 venv.bak/
 
-# SQLite databases (opsional jika tidak ingin commit database lokal)
+# SQLite databases — file runtime, tidak perlu di-commit
+*.db
 *.sqlite3
 *.db-journal
+
+# Model artifacts — digenerate oleh training/train_model.py
+models/mastitis_rf_model.joblib
+
+# Kaggle credentials cache
+kaggle.json
+~/.kaggle/
 
 # IDE & OS files
 .vscode/
