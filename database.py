@@ -93,10 +93,23 @@ def init_db():
             ai_status TEXT NOT NULL DEFAULT 'Menunggu',
             rejection_reason TEXT DEFAULT '',
             verified_by TEXT DEFAULT '',
+            archived_at TIMESTAMP DEFAULT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(cow_id) REFERENCES cows(id)
         )
     """)
+    
+        # Migrasi: menambahkan kolom arsip jika belum tersedia
+    exam_columns = [
+        row["name"]
+        for row in cur.execute("PRAGMA table_info(examinations)").fetchall()
+    ]
+
+    if "archived_at" not in exam_columns:
+        cur.execute("""
+            ALTER TABLE examinations
+            ADD COLUMN archived_at TIMESTAMP DEFAULT NULL
+        """)
 
     # Seed default users if empty
     user_count = cur.execute("SELECT COUNT(*) FROM users").fetchone()[0]

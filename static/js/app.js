@@ -155,11 +155,11 @@ function buildSidebarNav() {
 
   const items = isOwner
     ? [
-        { id: "dashboard",    img: "static/img/ai-assistant.png",    label: "Dashboard"       },
-        { id: "sapi",         img: "static/img/sapi.png",             label: "Data Sapi"       },
-        { id: "pemeriksaan",  img: "static/img/pemeriksaan.png",      label: "Pemeriksaan"     },
-        { id: "rekomendasi",  img: "static/img/mastitis.png",         label: "Deteksi Mastitis"},
-        { id: "perawatan",    img: "static/img/perawatan.png",        label: "Perawatan"       },
+        { id: "dashboard",   img: "static/img/ai-assistant.png",  label: "Dashboard" },
+        { id: "sapi",        img: "static/img/sapi.png",          label: "Data Sapi" },
+        { id: "rekomendasi", img: "static/img/mastitis.png",      label: "Deteksi Mastitis" },
+        { id: "perawatan",   img: "static/img/perawatan.png",    label: "Perawatan" },
+        { id: "arsip",       img: "static/img/perawatan.png",    label: "Arsip" },
         { id: "akun",         img: "static/img/manajemen akun.png",   label: "Kelola Akun"     },
         { id: "profil",       img: "static/img/pengaturan.png",       label: "Pengaturan"      },
       ]
@@ -209,6 +209,7 @@ function renderCurrentView() {
     riwayat:     ["Riwayat Pemeriksaan", "Beranda / Riwayat"],
     akun:        ["Kelola Akun", "Pengaturan / Akun Pengguna"],
     profil:      ["Pengaturan", "Beranda / Pengaturan"],
+    arsip:       ["Arsip Data", "Pengelolaan Data / Arsip"],
   };
 
   const [title, bread] = viewMap[state.currentView] || ["Dashboard", "Beranda"];
@@ -221,6 +222,7 @@ function renderCurrentView() {
   else if (v === "pemeriksaan") renderExamFormView();
   else if (v === "rekomendasi") renderExaminationsListView(false);
   else if (v === "perawatan")   renderExaminationsListView(true);
+  else if (v === "arsip")       renderArchiveView();
   else if (v === "riwayat")     renderExaminationsListView(false);
   else if (v === "akun")        renderUsersView();
   else if (v === "profil")      renderProfileView();
@@ -373,8 +375,8 @@ function renderPeternakDashboard() {
 // VIEW: DASHBOARD — OWNER
 // =====================================================================
 function renderOwnerDashboard() {
-  renderPeternakDashboard(); // Owner melihat dashboard yang sama
-}
+  renderPeternakDashboard();
+ }
 
 // =====================================================================
 // VIEW: TAMBAH PEMERIKSAAN
@@ -814,22 +816,124 @@ function renderExaminationsListView(onlyTreatment) {
                     <td>
                       <div style="display:flex;gap:5px;flex-wrap:wrap;">
                         <button class="btn btn-secondary btn-sm" onclick="openExamDetail(${r.id})">Detail</button>
-                        ${isOwner && r.ai_status === "Menunggu"
-                          ? `<button class="btn btn-success btn-sm" onclick="updateExamStatus(${r.id},'Disetujui')">Setujui</button>`
-                          : ""}
-                        ${isOwner && r.ai_status === "Disetujui"
-                          ? `<button class="btn btn-primary btn-sm" onclick="updateExamStatus(${r.id},'Selesai')">Selesai</button>`
-                          : ""}
-                      </div>
-                    </td>
-                  </tr>`).join("")
-              : `<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--text-muted);">Tidak ada data yang sesuai filter.</td></tr>`
-            }
-          </tbody>
-        </table>
+
+          ${isOwner ? `
+            <button class="btn btn-secondary btn-sm"
+              onclick="archiveExam(${r.id})">
+              Arsipkan
+            </button>
+          ` : ""}
+                                </div>
+                              </td>
+                            </tr>`).join("")
+                        : `<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--text-muted);">Tidak ada data yang sesuai filter.</td></tr>`
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            `;
+          }
+
+async function renderArchiveView() {
+  const container = document.getElementById("view-container");
+
+  container.innerHTML = `
+    <div class="card">
+      <div class="card-title">Arsip Deteksi dan Perawatan</div>
+      <p class="text-muted">
+        Data yang diarsipkan tidak dihapus dan dapat dipulihkan kembali.
+      </p>
+      <div id="archive-list" style="padding:16px;text-align:center;">
+        Memuat data arsip...
       </div>
     </div>
   `;
+
+  try {
+    const data = await api("/api/examinations/archived");
+    const list = data.examinations || [];
+    const target = document.getElementById("archive-list");
+
+    if (!target) return;
+
+    if (!list.length) {
+      target.innerHTML = "Belum ada data yang diarsipkan.";
+      return;
+    }
+
+    target.innerHTML = `
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>ID Sapi</th>
+              <th>Nama Sapi</th>
+              <th>Hasil AI</th>
+              <th>Status</th>
+              <th>Tanggal Arsip</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${list.map(item => `
+              <tr>
+                <td>${item.cow_code}</td>
+                <td>${item.cow_name}</td>
+                <td>${item.ai_label}</td>
+                <td>${item.ai_status}</td>
+                <td>${item.archived_at || "-"}</td>
+                <td>
+                  <button class="btn btn-secondary btn-sm"
+                    onclick="openExamDetail(${item.id})">
+                    Detail
+                  </button>
+                  <button class="btn btn-primary btn-sm"
+                    onclick="restoreArchivedExam(${item.id})">
+                    Pulihkan
+                  </button>
+                </td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function restoreArchivedExam(examId) {
+  if (!confirm("Pulihkan data ini ke daftar aktif?")) return;
+
+  try {
+    await api(`/api/examinations/${examId}/restore`, {
+      method: "PATCH"
+    });
+
+    await refreshAllData();
+    renderArchiveView();
+    showToast("Data berhasil dipulihkan.", "success");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
+}
+
+async function archiveExam(examId) {
+  if (!confirm("Arsipkan data pemeriksaan ini?")) return;
+
+  try {
+    await api(`/api/examinations/${examId}/archive`, {
+      method: "PATCH"
+    });
+
+    await refreshAllData();
+    renderCurrentView();
+    showToast("Data berhasil diarsipkan.", "success");
+  } catch (err) {
+    showToast(err.message, "error");
+  }
 }
 
 function setAiFilter(st) {
@@ -951,7 +1055,6 @@ function renderCowsView() {
               <th>Ras</th>
               <th>Tanggal Lahir</th>
               <th>Produksi (L/hari)</th>
-              <th>Pemeriksaan Terakhir</th>
               <th>Status</th>
               <th>Aksi</th>
             </tr>

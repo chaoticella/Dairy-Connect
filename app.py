@@ -277,7 +277,15 @@ def list_examinations():
     status_filter = (request.args.get("status") or "").strip()
 
     conn = get_connection()
-    rows = [dict(r) for r in conn.execute("SELECT * FROM examinations ORDER BY id DESC").fetchall()]
+    rows = [
+    dict(r)
+    for r in conn.execute("""
+        SELECT *
+        FROM examinations
+        WHERE archived_at IS NULL
+        ORDER BY id DESC
+    """).fetchall()
+    ]
     conn.close()
 
     results = []
@@ -452,6 +460,94 @@ def update_examination_status(exam_id):
     updated["recommendation_steps"] = json.loads(updated["recommendation_steps_json"])
     return jsonify({"examination": updated})
 
+
+# ==========================================================
+# ARSIP PEMERIKSAAN DAN DETEKSI MASTITIS (KHUSUS OWNER)
+# ==========================================================
+
+@app.route("/api/examinations/archived", methods=["GET"])
+@owner_required
+def list_archived_examinations():
+    conn = get_connection()
+
+    rows = conn.execute("""
+        SELECT *
+        FROM examinations
+        WHERE archived_at IS NOT NULL
+        ORDER BY archived_at DESC
+    """).fetchall()
+
+    conn.close()
+
+    results = []
+    for row in rows:
+        item = dict(row)
+        item["symptoms"] = json.loads(item.get("symptoms_json") or "[]")
+        item["recommendation_steps"] = json.loads(
+            item.get("recommendation_steps_json") or "[]"
+        )
+        results.append(item)
+
+    return jsonify({"examinations": results})
+
+
+@app.route("/api/examinations/<int:exam_id>/archive", methods=["PATCH"])
+@owner_required
+def archive_examination(exam_id):
+    conn = get_connection()
+
+    exam = conn.execute(
+        "SELECT id, archived_at FROM examinations WHERE id = ?",
+        (exam_id,)
+    ).fetchone()
+
+    if not exam:
+        conn.close()
+        return jsonify({"error": "Data pemeriksaan tidak ditemukan."}), 404
+
+    if exam["archived_at"] is not None:
+        conn.close()
+        return jsonify({"error": "Data sudah diarsipkan."}), 400
+
+    conn.execute("""
+        UPDATE examinations
+        SET archived_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+    """, (exam_id,))
+
+    conn.commit()
+    conn.close()
+
+    return jsonify({"message": "Data berhasil diarsipkan."})
+
+@app.route("/api/examinations/<int:exam_id>/restore", methods=["PATCH"])
+@owner_required
+def restore_examination(exam_id):
+    conn = get_connection()
+
+    exam = conn.execute(
+        "SELECT id, archived_at FROM examinations WHERE id = ?",
+        (exam_id,)
+    ).fetchone()
+
+    if not exam:
+        conn.close()
+        return jsonify({"error": "Data pemeriksaan tidak ditemukan."}), 404
+
+    if exam["archived_at"] is None:
+        conn.close()
+        return jsonify({"error": "Data belum diarsipkan."}), 400
+
+    conn.execute("""
+        UPDATE examinations
+        SET archived_at = NULL
+        WHERE id = ?
+    """, (exam_id,))
+
+    conn.commit()
+    conn.close()
+
+    return jsonify({"message": "Data berhasil dipulihkan."})
 
 @app.route("/api/users", methods=["GET"])
 @owner_required
