@@ -198,7 +198,7 @@ def create_cow():
     name = (data.get("name") or "").strip()
     breed = (data.get("breed") or "FH - Fries Holland").strip()
     birth_date = (data.get("birth_date") or "").strip()
-    owner_name = (data.get("owner_name") or session.get("user_name") or "Ahmad Fauzi").strip()
+    owner_name = (data.get("owner_name") or session.get("user_name") or "Dias").strip()
     milk_yield = float(data.get("milk_yield_liters") or 20.0)
 
     if not cow_code or not name or not birth_date:

@@ -153,7 +153,6 @@ function buildSidebarNav() {
   const nav = document.getElementById("sidebar-nav");
   const role = state.user.role;
 
-  let items = [];
   if (role === "owner") {
     items = [
       { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },

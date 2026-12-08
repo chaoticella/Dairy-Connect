@@ -21,6 +21,20 @@ def init_db():
     conn = get_connection()
     cur = conn.cursor()
 
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('owner', 'perawat', 'pegawai')),
+            role_label TEXT NOT NULL,
+            phone TEXT DEFAULT '',
+            farm_name TEXT DEFAULT 'Peternakan Dairy Connect Jember',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     
     # Migrasi role users: menambahkan role perawat
     table_info = cur.execute(
@@ -125,7 +139,7 @@ def init_db():
                 "Peternakan Dairy Connect Jember",
             ),
             (
-                "Ahmad Fauzi",
+                "Dias",
                 "peternak@dairyconnect.id",
                 generate_password_hash("pegawai123"),
                 "pegawai",
@@ -146,13 +160,13 @@ def init_db():
     cow_count = cur.execute("SELECT COUNT(*) FROM cows").fetchone()[0]
     if cow_count == 0:
         cows = [
-            ("A001", "Bella", "FH - Fries Holland", "12 Januari 2022", "Ahmad Fauzi", "Sehat", "21 Nov 2026", 24.5),
-            ("A002", "Molly", "FH - Fries Holland", "05 Maret 2021", "Ahmad Fauzi", "Mastitis", "21 Nov 2026", 15.2),
-            ("A003", "Daisy", "Jersey", "18 Juli 2022", "Ahmad Fauzi", "Sehat", "18 Nov 2026", 21.0),
-            ("A004", "Rosa", "FH - Fries Holland", "22 September 2021", "Ahmad Fauzi", "Mastitis", "20 Nov 2026", 17.8),
-            ("A005", "Luna", "Simmental Perah", "03 Februari 2023", "Ahmad Fauzi", "Sehat", "12 Nov 2026", 22.1),
-            ("A006", "Stella", "FH - Fries Holland", "14 Agustus 2022", "Ahmad Fauzi", "Sehat", "14 Nov 2026", 23.4),
-            ("A008", "Nana", "Jersey", "29 November 2021", "Ahmad Fauzi", "Mastitis", "17 Nov 2026", 18.6),
+            ("A001", "Bella", "FH - Fries Holland", "12 Januari 2022", "Dias", "Sehat", "21 Nov 2026", 24.5),
+            ("A002", "Molly", "FH - Fries Holland", "05 Maret 2021", "Dias", "Mastitis", "21 Nov 2026", 15.2),
+            ("A003", "Daisy", "Jersey", "18 Juli 2022", "Dias", "Sehat", "18 Nov 2026", 21.0),
+            ("A004", "Rosa", "FH - Fries Holland", "22 September 2021", "Dias", "Mastitis", "20 Nov 2026", 17.8),
+            ("A005", "Luna", "Simmental Perah", "03 Februari 2023", "Dias", "Sehat", "12 Nov 2026", 22.1),
+            ("A006", "Stella", "FH - Fries Holland", "14 Agustus 2022", "Dias", "Sehat", "14 Nov 2026", 23.4),
+            ("A008", "Nana", "Jersey", "29 November 2021", "Dias", "Mastitis", "17 Nov 2026", 18.6),
         ]
         cur.executemany(
             """
@@ -168,7 +182,7 @@ def init_db():
         cow_rows = {r["cow_code"]: r["id"] for r in cur.execute("SELECT id, cow_code FROM cows").fetchall()}
         exams = [
             (
-                cow_rows["A002"], "A002", "Molly", "Ahmad Fauzi", "2026-11-21",
+                cow_rows["A002"], "A002", "Molly", "Dias", "2026-11-21",
                 json.dumps(["demam_tinggi", "produksi_susu_turun", "pembengkakan_ambing"]),
                 "Pembengkakan ambing, demam tinggi, susu menurun",
                 7.2, 39.8, 6.5, 820,
@@ -184,7 +198,7 @@ def init_db():
                 "Menunggu", "", "",
             ),
             (
-                cow_rows["A001"], "A001", "Bella", "Ahmad Fauzi", "2026-11-21",
+                cow_rows["A001"], "A001", "Bella", "Dias", "2026-11-21",
                 json.dumps(["demam_tinggi", "produksi_susu_turun"]),
                 "Demam, susu menurun",
                 6.9, 39.2, 5.7, 450,
@@ -199,7 +213,7 @@ def init_db():
                 "Menunggu", "", "",
             ),
             (
-                cow_rows["A004"], "A004", "Rosa", "Ahmad Fauzi", "2026-11-20",
+                cow_rows["A004"], "A004", "Rosa", "Dias", "2026-11-20",
                 json.dumps(["demam_tinggi", "lemas", "nafsu_makan_berkurang", "pembengkakan_ambing"]),
                 "Demam tinggi, lemas, pembengkakan ambing",
                 7.3, 40.1, 6.8, 910,
@@ -214,7 +228,7 @@ def init_db():
                 "Disetujui", "", "Siti Rahma",
             ),
             (
-                cow_rows["A008"], "A008", "Nana", "Ahmad Fauzi", "2026-11-17",
+                cow_rows["A008"], "A008", "Nana", "Dias", "2026-11-17",
                 json.dumps(["pembengkakan_ambing", "produksi_susu_turun"]),
                 "Pembengkakan ambing ringan",
                 6.95, 39.0, 5.8, 520,
@@ -228,7 +242,7 @@ def init_db():
                 "Menunggu", "", "",
             ),
             (
-                cow_rows["A003"], "A003", "Daisy", "Ahmad Fauzi", "2026-11-18",
+                cow_rows["A003"], "A003", "Daisy", "Dias", "2026-11-18",
                 json.dumps(["nafsu_makan_berkurang"]),
                 "Nafsu makan turun",
                 6.65, 38.2, 4.5, 130,
@@ -242,7 +256,7 @@ def init_db():
                 "Ditolak", "Gejala mengarah ke gangguan pencernaan ringan, tidak perlu antibiotik mastitis.", "Siti Rahma",
             ),
             (
-                cow_rows["A006"], "A006", "Stella", "Ahmad Fauzi", "2026-11-14",
+                cow_rows["A006"], "A006", "Stella", "Dias", "2026-11-14",
                 json.dumps([]),
                 "Pemeriksaan rutin (tidak ada gejala)",
                 6.64, 38.0, 4.4, 110,
