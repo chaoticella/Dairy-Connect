@@ -301,9 +301,6 @@ function renderPeternakDashboard() {
               <tr>
                 <th>ID Sapi</th>
                 <th>Tanggal</th>
-                <th>pH Susu</th>
-                <th>SCC</th>
-                <th>Status</th>
                 <th>Tindakan</th>
               </tr>
             </thead>
@@ -313,12 +310,9 @@ function renderPeternakDashboard() {
                     <tr>
                       <td><strong>${r.cow_code}</strong></td>
                       <td>${fmtDate(r.exam_date)}</td>
-                      <td>${r.ph_susu}</td>
-                      <td>${Number(r.sel_somatik).toLocaleString("id-ID")}</td>
-                      <td><span class="badge ${r.ai_prediction === 1 ? "badge-red" : "badge-green"}">${r.ai_prediction === 1 ? "Mastitis" : "Sehat"}</span></td>
                       <td><button class="btn btn-primary btn-sm" onclick="openExamDetail(${r.id})">Detail</button></td>
                     </tr>`).join("")
-                : `<tr><td colspan="6" class="text-center text-muted" style="padding:24px">Belum ada data pemeriksaan.</td></tr>`
+                : `<tr><td colspan="3" class="text-center text-muted" style="padding:24px">Belum ada data pemeriksaan.</td></tr>`
               }
             </tbody>
           </table>
@@ -642,53 +636,6 @@ function showMastitisResultView(exam, ai) {
 
         <div style="margin-top:12px;font-size:0.76rem;color:var(--text-muted);background:var(--surface-soft);padding:10px 13px;border-radius:var(--radius-sm);border:1px solid var(--border);">
           ℹ️ ${ai.disclaimer}
-        </div>
-      </div>
-
-      <!-- Right side -->
-      <div style="display:flex;flex-direction:column;gap:16px;">
-
-        <!-- SCC Chart -->
-        <div class="card card-body">
-          <div class="card-title">Riwayat SCC</div>
-          <div class="text-xs text-muted mb-2" style="margin-bottom:8px;">7 Pemeriksaan Terakhir</div>
-          <div class="bar-chart-wrap">
-            ${sccHistory.map((v, i) => {
-              const h = Math.round((v / maxScc) * 100);
-              return `<div class="bar-col" style="height:${h}%;background:${barColors[i]};">
-                <span class="bar-col-label">${i + 1}</span>
-              </div>`;
-            }).join("")}
-          </div>
-          <div style="margin-top:20px;font-size:0.75rem;color:var(--text-muted);">SCC terakhir: <strong style="color:${exam.sel_somatik > 200000 ? "var(--red)" : "var(--green)"}">${Number(exam.sel_somatik).toLocaleString("id-ID")}</strong></div>
-        </div>
-
-        <!-- AI Feature Importance -->
-        <div class="card card-body">
-          <div class="card-title">Analisis AI</div>
-          <div class="text-xs text-muted" style="margin-bottom:12px;">Feature Importance</div>
-          ${feats.map(f => `
-            <div class="feat-row">
-              <div class="feat-label-row">
-                <span>${f.label}</span>
-                <span class="font-bold">${f.pct}%</span>
-              </div>
-              <div class="feat-bar-track">
-                <div class="feat-bar-fill" style="width:${f.pct}%;background:${f.color};"></div>
-              </div>
-            </div>`).join("")}
-        </div>
-
-        <!-- Quick actions -->
-        <div class="card card-body">
-          <div class="card-title mb-3" style="margin-bottom:12px;">Tindakan Cepat</div>
-          <div class="quick-action-stack">
-            <button class="btn btn-ghost btn-block" onclick="window.print()"><img src="static/img/pengaturan.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-right:4px;"> Cetak Laporan</button>
-            <button class="btn btn-primary btn-block" onclick="showToast('Laporan dikirim ke dokter!','success')"><img src="static/img/ai-assistant.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-right:4px;"> Kirim ke Dokter</button>
-            ${state.user.role !== "perawat"
-              ? `<button class="btn btn-success btn-block" onclick="navigateTo('pemeriksaan')"><img src="static/img/pemeriksaan.png" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:middle;margin-right:4px;"> Periksa Ulang</button>`
-              : ""}
-          </div>
         </div>
       </div>
     </div>
