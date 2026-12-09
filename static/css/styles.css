@@ -243,7 +243,8 @@ textarea.form-control { resize: vertical; min-height: 90px; }
   padding: 48px 52px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 80px;
   position: relative;
   overflow: hidden;
 }
@@ -746,7 +747,7 @@ tbody tr:hover td { background: #f7fbff; }
    ===================================================== */
 .exam-layout {
   display: grid;
-  grid-template-columns: 1fr 280px;
+  grid-template-columns: 1fr;
   gap: 18px;
   align-items: start;
 }
@@ -789,7 +790,7 @@ tbody tr:hover td { background: #f7fbff; }
    ===================================================== */
 .result-layout {
   display: grid;
-  grid-template-columns: 1fr 280px;
+  grid-template-columns: 1fr;
   gap: 18px;
   align-items: start;
 }
