@@ -481,32 +481,6 @@ function renderExamFormView() {
           </button>
         </div>
       </div>
-
-      <!-- Right: Cow detail card -->
-      <div>
-        <div class="card card-body" id="selected-cow-card" style="text-align:center;">
-          <div style="width:60px;height:60px;background:var(--pale-sky);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;overflow:hidden;">
-            <img src="static/img/sapi.png" alt="Sapi" style="width:40px;height:40px;object-fit:contain;" />
-          </div>
-          <div style="font-size:1rem;font-weight:800;color:var(--text-main)" id="cow-card-code">SP-001</div>
-          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px" id="cow-card-breed">Betina Fries Holland</div>
-          <span class="badge badge-green" id="cow-card-status">Produktif</span>
-          <div class="divider"></div>
-          <div style="text-align:left;font-size:0.82rem;">
-            <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);">
-              <span class="text-muted">Pemeriksaan terakhir:</span>
-              <span class="font-bold" id="cow-card-last">-</span>
-            </div>
-            <div style="padding:8px 0 4px;font-weight:600;color:var(--text-muted);">SCC history</div>
-            <div class="scc-mini-chart" id="scc-mini-chart">
-              ${[30,40,55,65,75,80,100].map((h, i) => {
-                const colors = ["#86efac","#86efac","#fde68a","#fde68a","#fca5a5","#f87171","#dc2626"];
-                return `<div class="scc-bar" style="height:${h}%;background:${colors[i]};"></div>`;
-              }).join("")}
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   `;
 
@@ -530,21 +504,6 @@ function renderExamFormView() {
     const hint = document.getElementById("scc-hint");
     hint.style.display = v > 200 ? "" : "none";
   });
-
-  // Update cow card on select
-  const cowSel = document.getElementById("exam-cow");
-  function updateCowCard() {
-    const cow = state.cows.find(c => c.id === Number(cowSel.value));
-    if (!cow) return;
-    document.getElementById("cow-card-code").textContent  = cow.cow_code;
-    document.getElementById("cow-card-breed").textContent = cow.breed;
-    document.getElementById("cow-card-last").textContent  = fmtDate(cow.last_checked);
-    const statusEl = document.getElementById("cow-card-status");
-    statusEl.textContent = cow.current_status;
-    statusEl.className   = "badge " + statusBadgeClass(cow.current_status);
-  }
-  cowSel.addEventListener("change", updateCowCard);
-  updateCowCard();
 }
 
 async function submitExam() {
@@ -1011,9 +970,7 @@ function renderCowsView() {
               <th>Nama</th>
               <th>Ras</th>
               <th>Tanggal Lahir</th>
-              <th>Produksi (L/hari)</th>
-              <th>Status</th>
-              <th>Aksi</th>
+              ${!isPerawat ? `<th>Aksi</th>` : ""}
             </tr>
           </thead>
           <tbody>
@@ -1023,21 +980,16 @@ function renderCowsView() {
                 <td>${c.name}</td>
                 <td>${c.breed}</td>
                 <td>${c.birth_date}</td>
-                <td>${c.milk_yield_liters} L</td>
-                <td>${fmtDate(c.last_checked)}</td>
-                <td><span class="badge ${statusBadgeClass(c.current_status)}">${c.current_status}</span></td>
+                ${!isPerawat ? `
                 <td>
                   <div style="display:flex;gap:5px;flex-wrap:wrap;">
                     ${state.user.role === "pegawai"
                       ? `<button class="btn btn-primary btn-sm" onclick="navigateTo('pemeriksaan',{cowId:${c.id}})">Periksa</button>`
                       : ""}
-                    ${isPerawat
-                      ? `<button class="btn btn-primary btn-sm" onclick="navigateTo('rekomendasi')">Deteksi</button>`
-                      : ""}
                     ${isOwner ? `<button class="btn btn-secondary btn-sm" onclick="openCowFormModal(${c.id})">Edit</button>` : ""}
                     ${isOwner ? `<button class="btn btn-danger btn-sm" onclick="deleteCow(${c.id},'${c.name}')">Hapus</button>` : ""}
                   </div>
-                </td>
+                </td>` : ""}
               </tr>`).join("")}
           </tbody>
         </table>
