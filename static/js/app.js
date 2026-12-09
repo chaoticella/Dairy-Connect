@@ -75,6 +75,12 @@ function statusBadgeClass(status) {
   return "badge-blue";
 }
 
+function normalizeExamStatus(status) {
+  if (status === "Menunggu") return "Menunggu Deteksi";
+  if (status === "Disetujui" || status === "Dalam Perawatan") return "Selesai";
+  return status || "";
+}
+
 function fmtDate(dateStr) {
   if (!dateStr || dateStr === "-") return "-";
   const d = new Date(dateStr);
@@ -159,7 +165,6 @@ function buildSidebarNav() {
       { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },
       { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"        },
       { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
-      { id: "perawatan",   img: "static/img/perawatan.png",      label: "Perawatan"        },
       { id: "akun",        img: "static/img/manajemen akun.png", label: "Kelola Akun"      },
     ];
   } else if (role === "perawat") {
@@ -167,13 +172,13 @@ function buildSidebarNav() {
       { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },
       { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"        },
       { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
+      { id: "perawatan",   img: "static/img/perawatan.png",      label: "Perawatan"        },
     ];
   } else {
     items = [
-      { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },
-      { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"        },
-      { id: "pemeriksaan", img: "static/img/pemeriksaan.png",    label: "Pemeriksaan"      },
-      { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
+      { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"   },
+      { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"   },
+      { id: "pemeriksaan", img: "static/img/pemeriksaan.png",    label: "Pemeriksaan" },
     ];
   }
 
@@ -190,8 +195,13 @@ function buildSidebarNav() {
 }
 
 function navigateTo(viewId, opts = {}) {
+  if (state.currentView !== viewId) {
+    state.searchQuery = "";
+    state.aiFilterStatus = "";
+  }
   state.currentView = viewId;
   if (opts.cowId !== undefined) state.preselectedCowId = opts.cowId;
+  else state.preselectedCowId = null;
   if (opts.filterStatus !== undefined) state.aiFilterStatus = opts.filterStatus;
 
   document.querySelectorAll(".nav-item").forEach(el =>
@@ -206,15 +216,20 @@ function renderCurrentView() {
   const breadEl = document.getElementById("page-breadcrumb");
 
   if (state.currentView === "pemeriksaan" && state.user.role !== "pegawai") {
-  return navigateTo("rekomendasi");
-}
+    return navigateTo("rekomendasi");
+  }
+  if ((state.currentView === "rekomendasi" || state.currentView === "riwayat") && state.user.role === "pegawai") {
+    return navigateTo("dashboard");
+  }
+  if (state.currentView === "perawatan") {
+    return navigateTo("dashboard");
+  }
 
   const viewMap = {
     dashboard:   ["Dashboard", "Beranda / Dashboard"],
     sapi:        ["Data Sapi", "Beranda / Data Sapi"],
     pemeriksaan: ["Tambah Pemeriksaan", "Pemeriksaan / Tambah Baru"],
     rekomendasi: ["Deteksi Mastitis", "Beranda / Deteksi Mastitis"],
-    perawatan:   ["Perawatan Sapi", "Beranda / Perawatan"],
     akun:        ["Kelola Akun", "Pengaturan / Akun Pengguna"],
     profil:      ["Pengaturan", "Beranda / Pengaturan"],
     arsip:       ["Arsip Data", "Pengelolaan Data / Arsip"],
@@ -228,10 +243,9 @@ function renderCurrentView() {
   if (v === "dashboard")        isOwner ? renderOwnerDashboard() : renderPeternakDashboard();
   else if (v === "sapi")        renderCowsView();
   else if (v === "pemeriksaan") renderExamFormView();
-  else if (v === "rekomendasi") renderExaminationsListView(false);
-  else if (v === "perawatan")   renderExaminationsListView(true);
+  else if (v === "rekomendasi") renderExaminationsListView();
   else if (v === "arsip")       renderArchiveView();
-  else if (v === "riwayat")     renderExaminationsListView(false);
+  else if (v === "riwayat")     renderExaminationsListView();
   else if (v === "akun")        renderUsersView();
 }
 
@@ -245,7 +259,7 @@ function renderPeternakDashboard() {
   const totalSapi    = state.cows.length;
   const positifCount = state.examinations.filter(e => e.ai_prediction === 1).length;
   const hariIni      = state.examinations.filter(e => e.exam_date === new Date().toISOString().slice(0,10)).length;
-  const menunggu     = state.examinations.filter(e => e.ai_status === "Menunggu").length;
+  const menunggu     = state.examinations.filter(e => e.ai_status === "Menunggu" || e.ai_status === "Menunggu Deteksi").length;
   const pct          = totalSapi ? Math.round((positifCount / totalSapi) * 100) : 0;
 
   const recentRows = state.examinations.slice(0, 5);
@@ -258,7 +272,7 @@ function renderPeternakDashboard() {
 
   // Recent alerts
   const alerts = state.examinations
-    .filter(e => e.ai_prediction === 1 || e.ai_status === "Menunggu")
+    .filter(e => e.ai_prediction === 1 || e.ai_prediction === -1 || e.ai_status === "Menunggu")
     .slice(0, 4);
 
   container.innerHTML = `
@@ -293,7 +307,7 @@ function renderPeternakDashboard() {
       <div class="card">
         <div style="padding:18px 22px 14px; display:flex; align-items:center; justify-content:space-between;">
           <div class="card-title">Pemeriksaan Terbaru</div>
-          <button class="btn btn-primary btn-sm" onclick="navigateTo('rekomendasi')">Lihat Semua</button>
+          ${state.user.role !== "pegawai" ? `<button class="btn btn-primary btn-sm" onclick="navigateTo('rekomendasi')">Lihat Semua</button>` : ""}
         </div>
         <div class="table-container">
           <table>
@@ -310,7 +324,12 @@ function renderPeternakDashboard() {
                     <tr>
                       <td><strong>${r.cow_code}</strong></td>
                       <td>${fmtDate(r.exam_date)}</td>
-                      <td><button class="btn btn-primary btn-sm" onclick="openExamDetail(${r.id})">Detail</button></td>
+                      <td>
+                        ${r.ai_prediction === -1 && state.user.role === "perawat"
+                          ? `<button class="btn btn-primary btn-sm" onclick="detectExam(${r.id})">Deteksi</button>`
+                          : `<button class="btn btn-primary btn-sm" onclick="openExamDetail(${r.id})">Detail</button>`
+                        }
+                      </td>
                     </tr>`).join("")
                 : `<tr><td colspan="3" class="text-center text-muted" style="padding:24px">Belum ada data pemeriksaan.</td></tr>`
               }
@@ -375,7 +394,7 @@ function renderOwnerDashboard() {
 function renderExamFormView() {
   const container = document.getElementById("view-container");
   const today = new Date().toISOString().slice(0, 10);
-  const selCowId = state.preselectedCowId || (state.cows[0] ? state.cows[0].id : "");
+  const selCowId = state.preselectedCowId || "";
 
   container.innerHTML = `
     <div class="exam-layout">
@@ -390,6 +409,7 @@ function renderExamFormView() {
             <div class="form-group">
               <label>Pilih Sapi</label>
               <select id="exam-cow" class="form-control">
+                <option value="" disabled selected>-- Pilih Sapi --</option>
                 ${state.cows.map(c =>
                   `<option value="${c.id}" ${Number(selCowId) === c.id ? "selected" : ""}>${c.cow_code} - ${c.name} (${c.breed})</option>`
                 ).join("")}
@@ -412,23 +432,23 @@ function renderExamFormView() {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
             <div class="form-group">
               <label>Temperatur Susu / <em>Milk_Temperature</em> <span class="param-unit">(°C)</span></label>
-              <input type="number" id="suhu-susu" class="form-control" step="0.1" value="35.5" min="30" max="45" />
+              <input type="number" id="suhu-susu" class="form-control" step="0.1" value="" placeholder="Contoh: 35.5" min="30" max="45" />
               <span class="input-hint">Normal: 34–37 °C</span>
             </div>
             <div class="form-group">
               <label>Keasaman Susu / <em>Milk_pH</em> <span class="param-unit">(unit, 0–14)</span></label>
-              <input type="number" id="ph-susu" class="form-control" step="0.01" value="6.65" min="4" max="9" />
+              <input type="number" id="ph-susu" class="form-control" step="0.01" value="" placeholder="Contoh: 6.65" min="4" max="9" />
               <span class="input-hint warn" id="ph-hint" style="display:none">⚠ Di luar normal (6.4–6.8)</span>
               <span class="input-hint" style="margin-top:2px">Normal: 6.4–6.8</span>
             </div>
             <div class="form-group">
               <label>Konduktivitas Listrik / <em>Milk_Conductivity</em> <span class="param-unit">(mS/cm)</span></label>
-              <input type="number" id="konduktivitas" class="form-control" step="0.01" value="4.69" min="0" max="20" />
+              <input type="number" id="konduktivitas" class="form-control" step="0.01" value="" placeholder="Contoh: 4.69" min="0" max="20" />
               <span class="input-hint">Normal: 4–6 mS/cm</span>
             </div>
             <div class="form-group">
               <label>Hari Laktasi / <em>Day</em> <span class="param-unit">(hari ke-laktasi, 1–305)</span></label>
-              <input type="number" id="day-laktasi" class="form-control" step="1" value="15" min="1" max="305" />
+              <input type="number" id="day-laktasi" class="form-control" step="1" value="" placeholder="Contoh: 15" min="1" max="305" />
               <span class="input-hint">Hari ke berapa dalam siklus laktasi</span>
             </div>
           </div>
@@ -440,13 +460,13 @@ function renderExamFormView() {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
             <div class="form-group">
               <label>Jumlah Sel Somatik / <em>Somatic_Cell_Count</em> <span class="param-unit">(sel/mL × 10³)</span></label>
-              <input type="number" id="sel-somatik" class="form-control" step="1" value="148" min="0" />
+              <input type="number" id="sel-somatik" class="form-control" step="1" value="" placeholder="Contoh: 148" min="0" />
               <span class="input-hint danger" id="scc-hint" style="display:none">⚠ Di atas batas normal (200.000 sel/mL)</span>
               <span class="input-hint">Normal: &lt; 200.000 sel/mL</span>
             </div>
             <div class="form-group">
               <label>Hasil Produksi Susu / <em>Milk_Yield</em> <span class="param-unit">(L/hari)</span></label>
-              <input type="number" id="milk-yield" class="form-control" step="0.1" value="20.0" min="0" />
+              <input type="number" id="milk-yield" class="form-control" step="0.1" value="" placeholder="Contoh: 20.0" min="0" />
               <span class="input-hint">Rata-rata: 15–30 L/hari</span>
             </div>
           </div>
@@ -454,7 +474,7 @@ function renderExamFormView() {
           <div class="form-group mt-3">
             <label>Penggumpalan Susu / <em>Clotting</em> <span class="param-unit">(0 = Tidak, 1 = Ya)</span></label>
             <div class="toggle-group" style="max-width:220px">
-              <button type="button" class="toggle-btn active" id="clot-tidak" onclick="setClotting(false)">0 — Tidak</button>
+              <button type="button" class="toggle-btn" id="clot-tidak" onclick="setClotting(false)">0 — Tidak</button>
               <button type="button" class="toggle-btn" id="clot-ya" onclick="setClotting(true)">1 — Ya</button>
             </div>
             <span class="input-hint">Penggumpalan abnormal pada susu saat diperah</span>
@@ -471,18 +491,44 @@ function renderExamFormView() {
         <div style="display:flex;justify-content:flex-end;gap:10px;">
           <button type="button" class="btn btn-ghost" onclick="navigateTo('dashboard')">Batal</button>
           <button type="button" id="submit-exam-btn" class="btn btn-success btn-lg" onclick="submitExam()">
-            💾 Simpan &amp; Deteksi Otomatis →
+            💾 Simpan Pemeriksaan
           </button>
+        </div>
+      </div>
+
+      <!-- Right: Cow detail card -->
+      <div>
+        <div class="card card-body" id="selected-cow-card" style="text-align:center;">
+          <div style="width:60px;height:60px;background:var(--pale-sky);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;overflow:hidden;">
+            <img src="static/img/sapi.png" alt="Sapi" style="width:40px;height:40px;object-fit:contain;" />
+          </div>
+          <div style="font-size:1rem;font-weight:800;color:var(--text-main)" id="cow-card-code">—</div>
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px" id="cow-card-breed">Pilih sapi terlebih dahulu</div>
+          <span class="badge badge-amber" id="cow-card-status">—</span>
+          <div class="divider"></div>
+          <div style="text-align:left;font-size:0.82rem;">
+            <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);">
+              <span class="text-muted">Pemeriksaan terakhir:</span>
+              <span class="font-bold" id="cow-card-last">-</span>
+            </div>
+            <div style="padding:8px 0 4px;font-weight:600;color:var(--text-muted);">SCC history</div>
+            <div class="scc-mini-chart" id="scc-mini-chart">
+              ${[30,40,55,65,75,80,100].map((h, i) => {
+                const colors = ["#86efac","#86efac","#fde68a","#fde68a","#fca5a5","#f87171","#dc2626"];
+                return `<div class="scc-bar" style="height:${h}%;background:${colors[i]};"></div>`;
+              }).join("")}
+            </div>
+          </div>
         </div>
       </div>
     </div>
   `;
 
-  window._clotting = false;
+  window._clotting = null;
   function setClotting(val) {
     window._clotting = val;
-    document.getElementById("clot-tidak").classList.toggle("active", !val);
-    document.getElementById("clot-ya").classList.toggle("active", val);
+    document.getElementById("clot-tidak").classList.toggle("active", val === false);
+    document.getElementById("clot-ya").classList.toggle("active", val === true);
   }
   window.setClotting = setClotting;
 
@@ -490,45 +536,83 @@ function renderExamFormView() {
   document.getElementById("ph-susu").addEventListener("input", function() {
     const v = parseFloat(this.value);
     const hint = document.getElementById("ph-hint");
+    if (isNaN(v)) {
+      hint.style.display = "none";
+      return;
+    }
     hint.style.display = (v < 6.4 || v > 6.8) ? "" : "none";
     hint.textContent = v < 6.4 ? "⚠ Di bawah normal (6.4–6.8)" : "⚠ Di atas normal (6.4–6.8)";
   });
   document.getElementById("sel-somatik").addEventListener("input", function() {
-    const v = parseInt(this.value);
+    const v = parseInt(this.value, 10);
     const hint = document.getElementById("scc-hint");
-    hint.style.display = v > 200 ? "" : "none";
+    hint.style.display = (!isNaN(v) && v > 200) ? "" : "none";
   });
 }
 
 async function submitExam() {
+  const cowVal          = document.getElementById("exam-cow").value.trim();
+  const examDate        = document.getElementById("exam-date").value.trim();
+  const suhuVal         = document.getElementById("suhu-susu").value.trim();
+  const phVal           = document.getElementById("ph-susu").value.trim();
+  const konduktivitasVal = document.getElementById("konduktivitas").value.trim();
+  const dayVal          = document.getElementById("day-laktasi").value.trim();
+  const selSomatikVal   = document.getElementById("sel-somatik").value.trim();
+  const milkYieldVal    = document.getElementById("milk-yield").value.trim();
+
+  if (!cowVal) {
+    return showToast("Pilih sapi terlebih dahulu.", "error");
+  }
+  if (!examDate) {
+    return showToast("Tanggal pemeriksaan wajib diisi.", "error");
+  }
+  if (!suhuVal || !phVal || !konduktivitasVal || !dayVal || !selSomatikVal || !milkYieldVal) {
+    return showToast("Semua parameter susu dan data produksi wajib diisi.", "error");
+  }
+  if (window._clotting === null) {
+    return showToast("Pilih status penggumpalan susu (Clotting) terlebih dahulu.", "error");
+  }
+
   const btn = document.getElementById("submit-exam-btn");
   btn.disabled = true;
-  btn.textContent = "⏳ Menganalisis...";
+  btn.textContent = "⏳ Menyimpan...";
 
   const payload = {
-    cow_id:                Number(document.getElementById("exam-cow").value),
-    exam_date:             document.getElementById("exam-date").value,
+    cow_id:                Number(cowVal),
+    exam_date:             examDate,
     symptoms:              [],
     notes:                 document.getElementById("exam-notes").value,
     auto_milk_params:      false,
-    ph_susu:               Number(document.getElementById("ph-susu").value),
-    suhu_susu:             Number(document.getElementById("suhu-susu").value),
-    konduktivitas_listrik: Number(document.getElementById("konduktivitas").value),
-    sel_somatik:           Number(document.getElementById("sel-somatik").value),
-    milk_yield:            Number(document.getElementById("milk-yield").value),
+    ph_susu:               Number(phVal),
+    suhu_susu:             Number(suhuVal),
+    konduktivitas_listrik: Number(konduktivitasVal),
+    sel_somatik:           Number(selSomatikVal),
+    milk_yield:            Number(milkYieldVal),
     clotting:              window._clotting ? 1 : 0,
-    day:                   Number(document.getElementById("day-laktasi").value),
+    day:                   Number(dayVal),
   };
 
   try {
-    const res = await api("/api/examinations", { method: "POST", body: JSON.stringify(payload) });
+    await api("/api/examinations", { method: "POST", body: JSON.stringify(payload) });
+    state.preselectedCowId = null;
     await refreshAllData();
-    showToast("Pemeriksaan berhasil disimpan & dianalisis!", "success");
-    showMastitisResultView(res.examination, res.ai_result);
+    showToast("Pemeriksaan berhasil disimpan! Menunggu deteksi perawat.", "success");
+    navigateTo("dashboard");
   } catch (err) {
     showToast(err.message, "error");
     btn.disabled = false;
-    btn.innerHTML = "💾 Simpan &amp; Deteksi Otomatis →";
+    btn.innerHTML = "💾 Simpan Pemeriksaan";
+  }
+}
+
+async function detectExam(examId) {
+  try {
+    const res = await api(`/api/examinations/${examId}/detect`, { method: "POST" });
+    await refreshAllData();
+    showToast("Deteksi AI selesai!", "success");
+    showMastitisResultView(res.examination, res.ai_result);
+  } catch (err) {
+    showToast(err.message, "error");
   }
 }
 
@@ -643,28 +727,37 @@ function showMastitisResultView(exam, ai) {
 }
 
 // =====================================================================
-// VIEW: DAFTAR PEMERIKSAAN / PERAWATAN
+// VIEW: DAFTAR DETEKSI MASTITIS
 // =====================================================================
-function renderExaminationsListView(onlyTreatment) {
+function renderExaminationsListView() {
   const container = document.getElementById("view-container");
   const isOwner = state.user.role === "owner";
-  const q = state.searchQuery.toLowerCase();
-
-  let list = [...state.examinations];
-  if (onlyTreatment) {
-  list = list.filter(e => e.ai_prediction === 1 || e.ai_status === "Selesai");
-} else if (state.aiFilterStatus) {
-    list = list.filter(e => e.ai_status === state.aiFilterStatus);
-  }
-  if (q) {
-    list = list.filter(e =>
-      `${e.cow_code} ${e.cow_name} ${e.symptoms_summary} ${e.recommendation_summary}`.toLowerCase().includes(q)
-    );
-  }
+  const isPerawat = state.user.role === "perawat";
+  const q = state.searchQuery.trim().toLowerCase();
 
   const filters = onlyTreatment
     ? ["", "Selesai"]
-    : ["", "Menunggu Deteksi", "Selesai"];
+    : ["", "Menunggu", "Disetujui", "Ditolak", "Selesai"];
+
+  if (!filters.includes(state.aiFilterStatus)) {
+    state.aiFilterStatus = "";
+  }
+
+  const activeEl = document.activeElement;
+  const keepSearchFocus = activeEl && activeEl.id === "exam-search-input";
+  const caretPos = keepSearchFocus ? activeEl.selectionStart : null;
+
+  let list = [...state.examinations];
+  if (state.aiFilterStatus) {
+    list = list.filter(e => normalizeExamStatus(e.ai_status) === state.aiFilterStatus);
+  }
+  if (q) {
+    list = list.filter(e =>
+      `${e.cow_code || ""} ${e.cow_name || ""} ${e.symptoms_summary || ""} ${e.recommendation_summary || ""} ${e.ai_label || ""} ${e.ai_status || ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }
 
   container.innerHTML = `
     <div class="filter-bar">
@@ -675,8 +768,8 @@ function renderExaminationsListView(onlyTreatment) {
       <div style="flex:1;"></div>
       <div style="position:relative;display:flex;align-items:center;">
         <span style="position:absolute;left:10px;opacity:0.4;font-size:0.85rem;">🔍</span>
-        <input type="text" placeholder="Cari sapi..." class="form-control" style="padding-left:32px;width:200px;"
-          value="${state.searchQuery}" oninput="state.searchQuery=this.value;renderCurrentView();" />
+        <input id="exam-search-input" type="text" placeholder="Cari sapi..." class="form-control" style="padding-left:32px;width:200px;"
+          value="${state.searchQuery.replace(/"/g, "&quot;")}" oninput="state.searchQuery=this.value;renderCurrentView();" />
       </div>
     </div>
 
@@ -703,14 +796,20 @@ function renderExaminationsListView(onlyTreatment) {
                     <td>${r.cow_name}</td>
                     <td style="max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${r.symptoms_summary}">${r.symptoms_summary}</td>
                     <td>
-                      <span class="badge ${r.ai_prediction === 1 ? "badge-red" : "badge-green"}">${r.ai_label}</span>
+                      ${r.ai_prediction === -1
+                        ? `<span class="badge badge-amber">Belum Dideteksi</span>`
+                        : `<span class="badge ${r.ai_prediction === 1 ? "badge-red" : "badge-green"}">${r.ai_label}</span>`
+                      }
                     </td>
                     <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${r.recommendation_summary}">${r.recommendation_summary}</td>
                     <td>${fmtDate(r.exam_date)}</td>
-                    <td><span class="badge ${statusBadgeClass(r.ai_status)}">${r.ai_status}</span></td>
+                    <td><span class="badge ${statusBadgeClass(normalizeExamStatus(r.ai_status))}">${normalizeExamStatus(r.ai_status)}</span></td>
                     <td>
                       <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                        <button class="btn btn-secondary btn-sm" onclick="openExamDetail(${r.id})">Detail</button>
+                        ${r.ai_prediction === -1 && isPerawat
+                          ? `<button class="btn btn-primary btn-sm" onclick="detectExam(${r.id})">Deteksi</button>`
+                          : `<button class="btn btn-secondary btn-sm" onclick="openExamDetail(${r.id})">Detail</button>`
+                        }
 
           ${isOwner ? `
             <button class="btn btn-secondary btn-sm"
@@ -728,7 +827,15 @@ function renderExaminationsListView(onlyTreatment) {
                 </div>
               </div>
             `;
-          }
+
+  if (keepSearchFocus) {
+    const input = document.getElementById("exam-search-input");
+    if (input) {
+      input.focus();
+      if (caretPos !== null) input.setSelectionRange(caretPos, caretPos);
+    }
+  }
+}
 
 async function renderArchiveView() {
   const container = document.getElementById("view-container");
@@ -1162,18 +1269,6 @@ document.addEventListener("DOMContentLoaded", () => {
     try { await api("/api/logout", { method: "POST" }); } catch (_) {}
     state.user = null;
     showLogin();
-  });
-
-  // Notification button (cosmetic)
-  document.getElementById("notif-btn").addEventListener("click", () => {
-    openModal(
-      "Notifikasi",
-      `<div class="alert-item"><div class="alert-dot red"></div><div><div class="font-bold text-sm">SP-001 terdeteksi positif Mastitis (SCC 580.000)</div><div class="alert-time">10 menit lalu</div></div></div>
-       <div class="alert-item"><div class="alert-dot amber"></div><div><div class="font-bold text-sm">SP-003 kadar SCC tinggi 720.000</div><div class="alert-time">2 jam lalu</div></div></div>
-       <div class="alert-item"><div class="alert-dot amber"></div><div><div class="font-bold text-sm">SP-005 pH susu menurun ke 6.5 (Waspada)</div><div class="alert-time">4 jam lalu</div></div></div>`,
-      `<button class="btn btn-ghost" onclick="closeModal()">Tutup</button>`
-    );
-    document.getElementById("notif-count").style.display = "none";
   });
 
   // Modal close
