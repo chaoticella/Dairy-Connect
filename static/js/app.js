@@ -382,7 +382,7 @@ function renderOwnerDashboard() {
 function renderExamFormView() {
   const container = document.getElementById("view-container");
   const today = new Date().toISOString().slice(0, 10);
-  const selCowId = state.preselectedCowId || (state.cows[0] ? state.cows[0].id : "");
+  const selCowId = state.preselectedCowId || "";
 
   container.innerHTML = `
     <div class="exam-layout">
@@ -397,6 +397,7 @@ function renderExamFormView() {
             <div class="form-group">
               <label>Pilih Sapi</label>
               <select id="exam-cow" class="form-control">
+                <option value="" disabled selected>-- Pilih Sapi --</option>
                 ${state.cows.map(c =>
                   `<option value="${c.id}" ${Number(selCowId) === c.id ? "selected" : ""}>${c.cow_code} - ${c.name} (${c.breed})</option>`
                 ).join("")}
@@ -419,23 +420,23 @@ function renderExamFormView() {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
             <div class="form-group">
               <label>Temperatur Susu / <em>Milk_Temperature</em> <span class="param-unit">(°C)</span></label>
-              <input type="number" id="suhu-susu" class="form-control" step="0.1" value="35.5" min="30" max="45" />
+              <input type="number" id="suhu-susu" class="form-control" step="0.1" placeholder="cth. 35.5" min="30" max="45" />
               <span class="input-hint">Normal: 34–37 °C</span>
             </div>
             <div class="form-group">
               <label>Keasaman Susu / <em>Milk_pH</em> <span class="param-unit">(unit, 0–14)</span></label>
-              <input type="number" id="ph-susu" class="form-control" step="0.01" value="6.65" min="4" max="9" />
+              <input type="number" id="ph-susu" class="form-control" step="0.01" placeholder="cth. 6.65" min="4" max="9" />
               <span class="input-hint warn" id="ph-hint" style="display:none">⚠ Di luar normal (6.4–6.8)</span>
               <span class="input-hint" style="margin-top:2px">Normal: 6.4–6.8</span>
             </div>
             <div class="form-group">
               <label>Konduktivitas Listrik / <em>Milk_Conductivity</em> <span class="param-unit">(mS/cm)</span></label>
-              <input type="number" id="konduktivitas" class="form-control" step="0.01" value="4.69" min="0" max="20" />
+              <input type="number" id="konduktivitas" class="form-control" step="0.01" placeholder="cth. 4.69" min="0" max="20" />
               <span class="input-hint">Normal: 4–6 mS/cm</span>
             </div>
             <div class="form-group">
               <label>Hari Laktasi / <em>Day</em> <span class="param-unit">(hari ke-laktasi, 1–305)</span></label>
-              <input type="number" id="day-laktasi" class="form-control" step="1" value="15" min="1" max="305" />
+              <input type="number" id="day-laktasi" class="form-control" step="1" placeholder="cth. 15" min="1" max="305" />
               <span class="input-hint">Hari ke berapa dalam siklus laktasi</span>
             </div>
           </div>
@@ -447,13 +448,13 @@ function renderExamFormView() {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
             <div class="form-group">
               <label>Jumlah Sel Somatik / <em>Somatic_Cell_Count</em> <span class="param-unit">(sel/mL × 10³)</span></label>
-              <input type="number" id="sel-somatik" class="form-control" step="1" value="148" min="0" />
+              <input type="number" id="sel-somatik" class="form-control" step="1" placeholder="cth. 148" min="0" />
               <span class="input-hint danger" id="scc-hint" style="display:none">⚠ Di atas batas normal (200.000 sel/mL)</span>
               <span class="input-hint">Normal: &lt; 200.000 sel/mL</span>
             </div>
             <div class="form-group">
               <label>Hasil Produksi Susu / <em>Milk_Yield</em> <span class="param-unit">(L/hari)</span></label>
-              <input type="number" id="milk-yield" class="form-control" step="0.1" value="20.0" min="0" />
+              <input type="number" id="milk-yield" class="form-control" step="0.1" placeholder="cth. 20.0" min="0" />
               <span class="input-hint">Rata-rata: 15–30 L/hari</span>
             </div>
           </div>
@@ -478,7 +479,7 @@ function renderExamFormView() {
         <div style="display:flex;justify-content:flex-end;gap:10px;">
           <button type="button" class="btn btn-ghost" onclick="navigateTo('dashboard')">Batal</button>
           <button type="button" id="submit-exam-btn" class="btn btn-success btn-lg" onclick="submitExam()">
-            💾 Simpan &amp; Deteksi Otomatis →
+            💾 Simpan Pemeriksaan
           </button>
         </div>
       </div>
@@ -489,9 +490,9 @@ function renderExamFormView() {
           <div style="width:60px;height:60px;background:var(--pale-sky);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;overflow:hidden;">
             <img src="static/img/sapi.png" alt="Sapi" style="width:40px;height:40px;object-fit:contain;" />
           </div>
-          <div style="font-size:1rem;font-weight:800;color:var(--text-main)" id="cow-card-code">SP-001</div>
-          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px" id="cow-card-breed">Betina Fries Holland</div>
-          <span class="badge badge-green" id="cow-card-status">Produktif</span>
+          <div style="font-size:1rem;font-weight:800;color:var(--text-main)" id="cow-card-code">—</div>
+          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px" id="cow-card-breed">Pilih sapi terlebih dahulu</div>
+          <span class="badge badge-amber" id="cow-card-status">—</span>
           <div class="divider"></div>
           <div style="text-align:left;font-size:0.82rem;">
             <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);">
@@ -553,8 +554,16 @@ async function submitExam() {
   btn.disabled = true;
   btn.textContent = "⏳ Menganalisis...";
 
+  const cowId = Number(document.getElementById("exam-cow").value);
+  if (!cowId) {
+    showToast("Pilih sapi terlebih dahulu.", "error");
+    btn.disabled = false;
+    btn.innerHTML = "💾 Simpan Pemeriksaan";
+    return;
+  }
+
   const payload = {
-    cow_id:                Number(document.getElementById("exam-cow").value),
+    cow_id:                cowId,
     exam_date:             document.getElementById("exam-date").value,
     symptoms:              [],
     notes:                 document.getElementById("exam-notes").value,
@@ -576,7 +585,7 @@ async function submitExam() {
   } catch (err) {
     showToast(err.message, "error");
     btn.disabled = false;
-    btn.innerHTML = "💾 Simpan &amp; Deteksi Otomatis →";
+    btn.innerHTML = "💾 Simpan Pemeriksaan";
   }
 }
 
@@ -759,7 +768,7 @@ function renderExaminationsListView(onlyTreatment) {
 
   const filters = onlyTreatment
     ? ["", "Selesai"]
-    : ["", "Menunggu Deteksi", "Selesai"];
+    : ["", "Menunggu", "Disetujui", "Ditolak", "Selesai"];
 
   container.innerHTML = `
     <div class="filter-bar">
