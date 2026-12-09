@@ -187,7 +187,7 @@ def init_db():
                 "Pembengkakan ambing, demam tinggi, susu menurun",
                 7.2, 39.8, 6.5, 820,
                 "Ambing kuartir kanan terasa hangat dan keras saat diperah.",
-                "Terkirim", 1, "Indikasi Mastitis", 96.4, "Mastitis Klinis (Tinggi)",
+                "Terdeteksi", 1, "Indikasi Mastitis", 96.4, "Mastitis Klinis (Tinggi)",
                 "Antibiotik amoksilin 3x sehari, isolasi kandang, kompres ambing",
                 json.dumps([
                     "Isolasi sapi ke kandang terpisah untuk mencegah penularan ke sapi lain.",
@@ -195,7 +195,7 @@ def init_db():
                     "Lakukan kompres hangat pada ambing yang bengkak selama 15 menit, 2-3x sehari.",
                     "Perah susu secara terpisah dan buang susu dari kuartir ambing yang terinfeksi.",
                 ]),
-                "Menunggu", "", "",
+                "Selesai", "", "",
             ),
             (
                 cow_rows["A001"], "A001", "Bella", "Dias", "2026-11-21",
@@ -203,14 +203,14 @@ def init_db():
                 "Demam, susu menurun",
                 6.9, 39.2, 5.7, 450,
                 "Suhu tubuh sedikit meningkat sejak pagi hari.",
-                "Terkirim", 1, "Indikasi Mastitis", 84.2, "Indikasi Mastitis Subklinis (Sedang)",
+                "Terdeteksi", 1, "Indikasi Mastitis", 84.2, "Indikasi Mastitis Subklinis (Sedang)",
                 "Kompres hangat pada ambing, antibiotik topikal, uji CMT berkala",
                 json.dumps([
                     "Lakukan kompres hangat pada kelenjar ambing dan jaga kebersihan area puting.",
                     "Oleskan salep antibiotik topikal sesuai anjuran tenaga kesehatan hewan.",
                     "Pantau pH, suhu, dan volume produksi susu setiap sesi pemerahan.",
                 ]),
-                "Menunggu", "", "",
+                "Selesai", "", "",
             ),
             (
                 cow_rows["A004"], "A004", "Rosa", "Dias", "2026-11-20",
@@ -218,14 +218,14 @@ def init_db():
                 "Demam tinggi, lemas, pembengkakan ambing",
                 7.3, 40.1, 6.8, 910,
                 "Sapi tampak lesu dan menolak konsentrat pagi.",
-                "Diproses", 1, "Indikasi Mastitis", 97.8, "Mastitis Klinis (Tinggi)",
+                "Terdeteksi", 1, "Indikasi Mastitis", 97.8, "Mastitis Klinis (Tinggi)",
                 "Infus cairan, istirahat total, panggil dokter hewan",
                 json.dumps([
                     "Berikan infus cairan elektrolit untuk mengatasi dehidrasi dan lemas.",
                     "Isolasi sapi dan istirahatkan di kandang bersih dengan alas kering.",
                     "Panggil dokter hewan untuk penanganan mastitis klinis akut.",
                 ]),
-                "Disetujui", "", "Siti Rahma",
+                "Selesai", "", "Siti Rahma",
             ),
             (
                 cow_rows["A008"], "A008", "Nana", "Dias", "2026-11-17",
@@ -233,13 +233,13 @@ def init_db():
                 "Pembengkakan ambing ringan",
                 6.95, 39.0, 5.8, 520,
                 "Terdeteksi pembengkakan ringan pada puting kiri depan.",
-                "Terkirim", 1, "Indikasi Mastitis", 88.5, "Indikasi Mastitis Subklinis (Sedang)",
+                "Terdeteksi", 1, "Indikasi Mastitis", 88.5, "Indikasi Mastitis Subklinis (Sedang)",
                 "Kompres hangat pada ambing, antibiotik topikal",
                 json.dumps([
                     "Kompres hangat pada ambing 2x sehari.",
                     "Oleskan antibiotik topikal dan pantau penurunan bengkak.",
                 ]),
-                "Menunggu", "", "",
+                "Selesai", "", "",
             ),
             (
                 cow_rows["A003"], "A003", "Daisy", "Dias", "2026-11-18",
@@ -253,7 +253,7 @@ def init_db():
                     "Berikan pakan hijauan segar dan suplemen vitamin B kompleks.",
                     "Pantau nafsu makan dalam 24 jam.",
                 ]),
-                "Ditolak", "Gejala mengarah ke gangguan pencernaan ringan, tidak perlu antibiotik mastitis.", "Siti Rahma",
+                "Selesai", "", "Siti Rahma",
             ),
             (
                 cow_rows["A006"], "A006", "Stella", "Dias", "2026-11-14",
@@ -282,6 +282,20 @@ def init_db():
             """,
             exams,
         )
+
+    # Migrasi status data lama agar konsisten dengan alur deteksi (hanya Menunggu Deteksi -> Selesai)
+    cur.execute("""
+        UPDATE examinations
+        SET ai_status = 'Menunggu Deteksi'
+        WHERE ai_prediction = -1 AND ai_status != 'Menunggu Deteksi'
+    """)
+    cur.execute("""
+        UPDATE examinations
+        SET ai_status = 'Selesai',
+            exam_status = CASE WHEN exam_status IN ('Terkirim', 'Diproses', 'Tersimpan') THEN 'Terdeteksi' ELSE exam_status END,
+            rejection_reason = ''
+        WHERE ai_prediction IN (0, 1) AND ai_status != 'Selesai'
+    """)
 
     conn.commit()
     conn.close()
