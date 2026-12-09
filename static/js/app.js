@@ -167,6 +167,7 @@ function buildSidebarNav() {
       { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },
       { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"        },
       { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
+      { id: "perawatan",   img: "static/img/perawatan.png",      label: "Perawatan"        },
     ];
   } else {
     items = [
