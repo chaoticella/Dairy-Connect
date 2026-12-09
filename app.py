@@ -345,12 +345,26 @@ def create_examination():
         else:
             ph_susu, suhu_susu, konduktivitas, sel_somatik, milk_yield, clotting = 6.65, 35.54, 4.69, 148, float(cow["milk_yield_liters"] or 20.15), 0
     else:
-        ph_susu = float(data.get("ph_susu", 6.65))
-        suhu_susu = float(data.get("suhu_susu", 35.54))
-        konduktivitas = float(data.get("konduktivitas_listrik", 4.69))
-        sel_somatik = int(float(data.get("sel_somatik", 148)))
-        milk_yield = float(data.get("milk_yield", cow["milk_yield_liters"] or 20.15))
-        clotting = int(bool(data.get("clotting", 0)))
+        required_fields = [
+            "ph_susu",
+            "suhu_susu",
+            "konduktivitas_listrik",
+            "sel_somatik",
+            "milk_yield",
+            "clotting",
+        ]
+        if (
+            any(data.get(f) is None or data.get(f) == "" for f in required_fields)
+            or not (data.get("exam_date") or "").strip()
+        ):
+            conn.close()
+            return jsonify({"error": "Semua field pemeriksaan wajib diisi."}), 400
+        ph_susu = float(data["ph_susu"])
+        suhu_susu = float(data["suhu_susu"])
+        konduktivitas = float(data["konduktivitas_listrik"])
+        sel_somatik = int(float(data["sel_somatik"]))
+        milk_yield = float(data["milk_yield"])
+        clotting = int(bool(data["clotting"]))
 
     selected_labels = [SYMPTOM_LABELS[k] for k in symptoms_list if k in SYMPTOM_LABELS]
     symptoms_summary = ", ".join(selected_labels[:3])
