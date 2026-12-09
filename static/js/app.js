@@ -77,7 +77,7 @@ function statusBadgeClass(status) {
 
 function normalizeExamStatus(status) {
   if (status === "Menunggu") return "Menunggu Deteksi";
-  if (status === "Disetujui") return "Dalam Perawatan";
+  if (status === "Disetujui" || status === "Dalam Perawatan") return "Selesai";
   return status || "";
 }
 
@@ -708,8 +708,8 @@ function renderExaminationsListView(onlyTreatment) {
   const q = state.searchQuery.trim().toLowerCase();
 
   const filters = onlyTreatment
-    ? ["", "Dalam Perawatan", "Selesai"]
-    : ["", "Menunggu Deteksi", "Dalam Perawatan", "Selesai"];
+    ? ["", "Selesai"]
+    : ["", "Menunggu Deteksi", "Selesai"];
 
   if (!filters.includes(state.aiFilterStatus)) {
     state.aiFilterStatus = "";
@@ -723,7 +723,6 @@ function renderExaminationsListView(onlyTreatment) {
   if (onlyTreatment) {
     list = list.filter(e =>
       e.ai_prediction === 1 ||
-      normalizeExamStatus(e.ai_status) === "Dalam Perawatan" ||
       normalizeExamStatus(e.ai_status) === "Selesai"
     );
   }

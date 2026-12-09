@@ -154,7 +154,7 @@ def get_dashboard():
         ex["symptoms"] = json.loads(ex.get("symptoms_json") or "[]")
         ex["recommendation_steps"] = json.loads(ex.get("recommendation_steps_json") or "[]")
 
-    menunggu = sum(1 for e in exams if e["ai_status"] == "Menunggu")
+    menunggu = sum(1 for e in exams if e["ai_status"] in ("Menunggu", "Menunggu Deteksi"))
     disetujui = sum(1 for e in exams if e["ai_status"] == "Disetujui")
     selesai = sum(1 for e in exams if e["ai_status"] == "Selesai")
     ditolak = sum(1 for e in exams if e["ai_status"] == "Ditolak")
@@ -451,7 +451,7 @@ def detect_examination(exam_id):
     }
     ai_result = predict_mastitis(ai_payload)
     new_cow_status = "Mastitis" if ai_result["prediction"] == 1 else "Sehat"
-    new_ai_status = "Dalam Perawatan" if ai_result["prediction"] == 1 else "Selesai"
+    new_ai_status = "Selesai"
 
     conn.execute(
         """
