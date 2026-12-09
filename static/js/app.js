@@ -75,6 +75,12 @@ function statusBadgeClass(status) {
   return "badge-blue";
 }
 
+function normalizeExamStatus(status) {
+  if (status === "Menunggu") return "Menunggu Deteksi";
+  if (status === "Disetujui") return "Dalam Perawatan";
+  return status || "";
+}
+
 function fmtDate(dateStr) {
   if (!dateStr || dateStr === "-") return "-";
   const d = new Date(dateStr);
@@ -190,6 +196,10 @@ function buildSidebarNav() {
 }
 
 function navigateTo(viewId, opts = {}) {
+  if (state.currentView !== viewId) {
+    state.searchQuery = "";
+    state.aiFilterStatus = "";
+  }
   state.currentView = viewId;
   if (opts.cowId !== undefined) state.preselectedCowId = opts.cowId;
   if (opts.filterStatus !== undefined) state.aiFilterStatus = opts.filterStatus;
@@ -665,23 +675,38 @@ function renderExaminationsListView(onlyTreatment) {
   const container = document.getElementById("view-container");
   const isOwner = state.user.role === "owner";
   const isPerawat = state.user.role === "perawat";
-  const q = state.searchQuery.toLowerCase();
-
-  let list = [...state.examinations];
-  if (onlyTreatment) {
-    list = list.filter(e => e.ai_prediction === 1 || e.ai_status === "Selesai");
-  } else if (state.aiFilterStatus) {
-    list = list.filter(e => e.ai_status === state.aiFilterStatus);
-  }
-  if (q) {
-    list = list.filter(e =>
-      `${e.cow_code} ${e.cow_name} ${e.symptoms_summary} ${e.recommendation_summary}`.toLowerCase().includes(q)
-    );
-  }
+  const q = state.searchQuery.trim().toLowerCase();
 
   const filters = onlyTreatment
     ? ["", "Dalam Perawatan", "Selesai"]
     : ["", "Menunggu Deteksi", "Dalam Perawatan", "Selesai"];
+
+  if (!filters.includes(state.aiFilterStatus)) {
+    state.aiFilterStatus = "";
+  }
+
+  const activeEl = document.activeElement;
+  const keepSearchFocus = activeEl && activeEl.id === "exam-search-input";
+  const caretPos = keepSearchFocus ? activeEl.selectionStart : null;
+
+  let list = [...state.examinations];
+  if (onlyTreatment) {
+    list = list.filter(e =>
+      e.ai_prediction === 1 ||
+      normalizeExamStatus(e.ai_status) === "Dalam Perawatan" ||
+      normalizeExamStatus(e.ai_status) === "Selesai"
+    );
+  }
+  if (state.aiFilterStatus) {
+    list = list.filter(e => normalizeExamStatus(e.ai_status) === state.aiFilterStatus);
+  }
+  if (q) {
+    list = list.filter(e =>
+      `${e.cow_code || ""} ${e.cow_name || ""} ${e.symptoms_summary || ""} ${e.recommendation_summary || ""} ${e.ai_label || ""} ${e.ai_status || ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }
 
   container.innerHTML = `
     <div class="filter-bar">
@@ -692,8 +717,8 @@ function renderExaminationsListView(onlyTreatment) {
       <div style="flex:1;"></div>
       <div style="position:relative;display:flex;align-items:center;">
         <span style="position:absolute;left:10px;opacity:0.4;font-size:0.85rem;">🔍</span>
-        <input type="text" placeholder="Cari sapi..." class="form-control" style="padding-left:32px;width:200px;"
-          value="${state.searchQuery}" oninput="state.searchQuery=this.value;renderCurrentView();" />
+        <input id="exam-search-input" type="text" placeholder="Cari sapi..." class="form-control" style="padding-left:32px;width:200px;"
+          value="${state.searchQuery.replace(/"/g, "&quot;")}" oninput="state.searchQuery=this.value;renderCurrentView();" />
       </div>
     </div>
 
@@ -727,7 +752,7 @@ function renderExaminationsListView(onlyTreatment) {
                     </td>
                     <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${r.recommendation_summary}">${r.recommendation_summary}</td>
                     <td>${fmtDate(r.exam_date)}</td>
-                    <td><span class="badge ${statusBadgeClass(r.ai_status)}">${r.ai_status}</span></td>
+                    <td><span class="badge ${statusBadgeClass(normalizeExamStatus(r.ai_status))}">${normalizeExamStatus(r.ai_status)}</span></td>
                     <td>
                       <div style="display:flex;gap:5px;flex-wrap:wrap;">
                         ${r.ai_prediction === -1 && isPerawat
@@ -751,7 +776,15 @@ function renderExaminationsListView(onlyTreatment) {
                 </div>
               </div>
             `;
-          }
+
+  if (keepSearchFocus) {
+    const input = document.getElementById("exam-search-input");
+    if (input) {
+      input.focus();
+      if (caretPos !== null) input.setSelectionRange(caretPos, caretPos);
+    }
+  }
+}
 
 async function renderArchiveView() {
   const container = document.getElementById("view-container");
