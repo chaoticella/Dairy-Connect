@@ -352,25 +352,12 @@ def create_examination():
         milk_yield = float(data.get("milk_yield", cow["milk_yield_liters"] or 20.15))
         clotting = int(bool(data.get("clotting", 0)))
 
-    ai_payload = {
-        **symptom_flags,
-        "Milk_Temperature": suhu_susu,
-        "Milk_pH": ph_susu,
-        "Milk_Conductivity": konduktivitas,
-        "Somatic_Cell_Count": sel_somatik,
-        "Milk_Yield": milk_yield,
-        "Clotting": clotting,
-    }
-    ai_result = predict_mastitis(ai_payload)
-
     selected_labels = [SYMPTOM_LABELS[k] for k in symptoms_list if k in SYMPTOM_LABELS]
     symptoms_summary = ", ".join(selected_labels[:3])
     if len(selected_labels) > 3:
         symptoms_summary += f" (+{len(selected_labels) - 3} lainnya)"
     if not symptoms_summary:
         symptoms_summary = "Pemeriksaan rutin (tidak ada gejala)"
-
-    new_cow_status = "Mastitis" if ai_result["prediction"] == 1 else "Sehat"
 
     cur = conn.cursor()
     cur.execute(
@@ -397,21 +384,21 @@ def create_examination():
             konduktivitas,
             sel_somatik,
             notes,
-            "Terkirim",
-            ai_result["prediction"],
-            ai_result["label"],
-            ai_result["confidence_score"],
-            ai_result["severity"],
-            ai_result["recommendation_summary"],
-            json.dumps(ai_result["recommendation_steps"]),
-            "Menunggu",
+            "Tersimpan",
+            -1,
+            "Belum Dideteksi",
+            0,
+            "-",
+            "Menunggu deteksi oleh perawat",
+            json.dumps([]),
+            "Menunggu Deteksi",
         ),
     )
     exam_id = cur.lastrowid
 
     conn.execute(
-        "UPDATE cows SET current_status = ?, last_checked = ? WHERE id = ?",
-        (new_cow_status, exam_date, cow["id"]),
+        "UPDATE cows SET last_checked = ? WHERE id = ?",
+        (exam_date, cow["id"]),
     )
     conn.commit()
 
@@ -420,7 +407,75 @@ def create_examination():
     created["symptoms"] = json.loads(created["symptoms_json"])
     created["recommendation_steps"] = json.loads(created["recommendation_steps_json"])
 
-    return jsonify({"examination": created, "ai_result": ai_result}), 201
+    return jsonify({"examination": created}), 201
+
+
+@app.route("/api/examinations/<int:exam_id>/detect", methods=["POST"])
+@login_required
+def detect_examination(exam_id):
+    if session.get("user_role") != "perawat":
+        return jsonify({"error": "Akses ditolak. Hanya Perawat yang dapat melakukan deteksi."}), 403
+
+    conn = get_connection()
+    exam = conn.execute("SELECT * FROM examinations WHERE id = ?", (exam_id,)).fetchone()
+    if not exam:
+        conn.close()
+        return jsonify({"error": "Data pemeriksaan tidak ditemukan."}), 404
+
+    cow = conn.execute("SELECT * FROM cows WHERE id = ?", (exam["cow_id"],)).fetchone()
+    symptoms_list = json.loads(exam["symptoms_json"] or "[]")
+    symptom_flags = {key: (1 if key in symptoms_list else 0) for key in SYMPTOM_LABELS}
+
+    ai_payload = {
+        **symptom_flags,
+        "Milk_Temperature": float(exam["suhu_susu"]),
+        "Milk_pH": float(exam["ph_susu"]),
+        "Milk_Conductivity": float(exam["konduktivitas_listrik"]),
+        "Somatic_Cell_Count": int(exam["sel_somatik"]),
+        "Milk_Yield": float(cow["milk_yield_liters"] if cow else 20.0),
+        "Clotting": 0,
+    }
+    ai_result = predict_mastitis(ai_payload)
+    new_cow_status = "Mastitis" if ai_result["prediction"] == 1 else "Sehat"
+    new_ai_status = "Dalam Perawatan" if ai_result["prediction"] == 1 else "Selesai"
+
+    conn.execute(
+        """
+        UPDATE examinations
+        SET exam_status = 'Terdeteksi',
+            ai_prediction = ?,
+            ai_label = ?,
+            confidence_score = ?,
+            severity = ?,
+            recommendation_summary = ?,
+            recommendation_steps_json = ?,
+            ai_status = ?
+        WHERE id = ?
+        """,
+        (
+            ai_result["prediction"],
+            ai_result["label"],
+            ai_result["confidence_score"],
+            ai_result["severity"],
+            ai_result["recommendation_summary"],
+            json.dumps(ai_result["recommendation_steps"]),
+            new_ai_status,
+            exam_id,
+        ),
+    )
+    if cow:
+        conn.execute(
+            "UPDATE cows SET current_status = ? WHERE id = ?",
+            (new_cow_status, cow["id"]),
+        )
+    conn.commit()
+
+    updated = dict(conn.execute("SELECT * FROM examinations WHERE id = ?", (exam_id,)).fetchone())
+    conn.close()
+    updated["symptoms"] = json.loads(updated["symptoms_json"])
+    updated["recommendation_steps"] = json.loads(updated["recommendation_steps_json"])
+
+    return jsonify({"examination": updated, "ai_result": ai_result})
 
 
 @app.route("/api/examinations/<int:exam_id>/status", methods=["PATCH"])

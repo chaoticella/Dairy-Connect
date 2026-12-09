@@ -245,7 +245,7 @@ function renderPeternakDashboard() {
   const totalSapi    = state.cows.length;
   const positifCount = state.examinations.filter(e => e.ai_prediction === 1).length;
   const hariIni      = state.examinations.filter(e => e.exam_date === new Date().toISOString().slice(0,10)).length;
-  const menunggu     = state.examinations.filter(e => e.ai_status === "Menunggu").length;
+  const menunggu     = state.examinations.filter(e => e.ai_status === "Menunggu" || e.ai_status === "Menunggu Deteksi").length;
   const pct          = totalSapi ? Math.round((positifCount / totalSapi) * 100) : 0;
 
   const recentRows = state.examinations.slice(0, 5);
@@ -258,7 +258,7 @@ function renderPeternakDashboard() {
 
   // Recent alerts
   const alerts = state.examinations
-    .filter(e => e.ai_prediction === 1 || e.ai_status === "Menunggu")
+    .filter(e => e.ai_prediction === 1 || e.ai_prediction === -1 || e.ai_status === "Menunggu")
     .slice(0, 4);
 
   container.innerHTML = `
@@ -310,7 +310,12 @@ function renderPeternakDashboard() {
                     <tr>
                       <td><strong>${r.cow_code}</strong></td>
                       <td>${fmtDate(r.exam_date)}</td>
-                      <td><button class="btn btn-primary btn-sm" onclick="openExamDetail(${r.id})">Detail</button></td>
+                      <td>
+                        ${r.ai_prediction === -1 && state.user.role === "perawat"
+                          ? `<button class="btn btn-primary btn-sm" onclick="detectExam(${r.id})">Deteksi</button>`
+                          : `<button class="btn btn-primary btn-sm" onclick="openExamDetail(${r.id})">Detail</button>`
+                        }
+                      </td>
                     </tr>`).join("")
                 : `<tr><td colspan="3" class="text-center text-muted" style="padding:24px">Belum ada data pemeriksaan.</td></tr>`
               }
@@ -471,7 +476,7 @@ function renderExamFormView() {
         <div style="display:flex;justify-content:flex-end;gap:10px;">
           <button type="button" class="btn btn-ghost" onclick="navigateTo('dashboard')">Batal</button>
           <button type="button" id="submit-exam-btn" class="btn btn-success btn-lg" onclick="submitExam()">
-            💾 Simpan &amp; Deteksi Otomatis →
+            💾 Simpan Pemeriksaan
           </button>
         </div>
       </div>
@@ -503,7 +508,7 @@ function renderExamFormView() {
 async function submitExam() {
   const btn = document.getElementById("submit-exam-btn");
   btn.disabled = true;
-  btn.textContent = "⏳ Menganalisis...";
+  btn.textContent = "⏳ Menyimpan...";
 
   const payload = {
     cow_id:                Number(document.getElementById("exam-cow").value),
@@ -521,14 +526,25 @@ async function submitExam() {
   };
 
   try {
-    const res = await api("/api/examinations", { method: "POST", body: JSON.stringify(payload) });
+    await api("/api/examinations", { method: "POST", body: JSON.stringify(payload) });
     await refreshAllData();
-    showToast("Pemeriksaan berhasil disimpan & dianalisis!", "success");
-    showMastitisResultView(res.examination, res.ai_result);
+    showToast("Pemeriksaan berhasil disimpan! Menunggu deteksi perawat.", "success");
+    navigateTo("dashboard");
   } catch (err) {
     showToast(err.message, "error");
     btn.disabled = false;
-    btn.innerHTML = "💾 Simpan &amp; Deteksi Otomatis →";
+    btn.textContent = "💾 Simpan Pemeriksaan";
+  }
+}
+
+async function detectExam(examId) {
+  try {
+    const res = await api(`/api/examinations/${examId}/detect`, { method: "POST" });
+    await refreshAllData();
+    showToast("Deteksi AI selesai!", "success");
+    showMastitisResultView(res.examination, res.ai_result);
+  } catch (err) {
+    showToast(err.message, "error");
   }
 }
 
@@ -648,12 +664,13 @@ function showMastitisResultView(exam, ai) {
 function renderExaminationsListView(onlyTreatment) {
   const container = document.getElementById("view-container");
   const isOwner = state.user.role === "owner";
+  const isPerawat = state.user.role === "perawat";
   const q = state.searchQuery.toLowerCase();
 
   let list = [...state.examinations];
   if (onlyTreatment) {
-  list = list.filter(e => e.ai_prediction === 1 || e.ai_status === "Selesai");
-} else if (state.aiFilterStatus) {
+    list = list.filter(e => e.ai_prediction === 1 || e.ai_status === "Selesai");
+  } else if (state.aiFilterStatus) {
     list = list.filter(e => e.ai_status === state.aiFilterStatus);
   }
   if (q) {
@@ -663,8 +680,8 @@ function renderExaminationsListView(onlyTreatment) {
   }
 
   const filters = onlyTreatment
-    ? ["", "Selesai"]
-    : ["", "Menunggu Deteksi", "Selesai"];
+    ? ["", "Dalam Perawatan", "Selesai"]
+    : ["", "Menunggu Deteksi", "Dalam Perawatan", "Selesai"];
 
   container.innerHTML = `
     <div class="filter-bar">
@@ -703,14 +720,20 @@ function renderExaminationsListView(onlyTreatment) {
                     <td>${r.cow_name}</td>
                     <td style="max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${r.symptoms_summary}">${r.symptoms_summary}</td>
                     <td>
-                      <span class="badge ${r.ai_prediction === 1 ? "badge-red" : "badge-green"}">${r.ai_label}</span>
+                      ${r.ai_prediction === -1
+                        ? `<span class="badge badge-amber">Belum Dideteksi</span>`
+                        : `<span class="badge ${r.ai_prediction === 1 ? "badge-red" : "badge-green"}">${r.ai_label}</span>`
+                      }
                     </td>
                     <td style="max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${r.recommendation_summary}">${r.recommendation_summary}</td>
                     <td>${fmtDate(r.exam_date)}</td>
                     <td><span class="badge ${statusBadgeClass(r.ai_status)}">${r.ai_status}</span></td>
                     <td>
                       <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                        <button class="btn btn-secondary btn-sm" onclick="openExamDetail(${r.id})">Detail</button>
+                        ${r.ai_prediction === -1 && isPerawat
+                          ? `<button class="btn btn-primary btn-sm" onclick="detectExam(${r.id})">Deteksi</button>`
+                          : `<button class="btn btn-secondary btn-sm" onclick="openExamDetail(${r.id})">Detail</button>`
+                        }
 
           ${isOwner ? `
             <button class="btn btn-secondary btn-sm"
