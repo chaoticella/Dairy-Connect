@@ -165,7 +165,6 @@ function buildSidebarNav() {
       { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },
       { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"        },
       { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
-      { id: "perawatan",   img: "static/img/perawatan.png",      label: "Perawatan"        },
       { id: "akun",        img: "static/img/manajemen akun.png", label: "Kelola Akun"      },
     ];
   } else if (role === "perawat") {
@@ -221,13 +220,15 @@ function renderCurrentView() {
   if ((state.currentView === "rekomendasi" || state.currentView === "riwayat") && state.user.role === "pegawai") {
     return navigateTo("dashboard");
   }
+  if (state.currentView === "perawatan") {
+    return navigateTo("dashboard");
+  }
 
   const viewMap = {
     dashboard:   ["Dashboard", "Beranda / Dashboard"],
     sapi:        ["Data Sapi", "Beranda / Data Sapi"],
     pemeriksaan: ["Tambah Pemeriksaan", "Pemeriksaan / Tambah Baru"],
     rekomendasi: ["Deteksi Mastitis", "Beranda / Deteksi Mastitis"],
-    perawatan:   ["Perawatan Sapi", "Beranda / Perawatan"],
     akun:        ["Kelola Akun", "Pengaturan / Akun Pengguna"],
     profil:      ["Pengaturan", "Beranda / Pengaturan"],
     arsip:       ["Arsip Data", "Pengelolaan Data / Arsip"],
@@ -241,10 +242,9 @@ function renderCurrentView() {
   if (v === "dashboard")        isOwner ? renderOwnerDashboard() : renderPeternakDashboard();
   else if (v === "sapi")        renderCowsView();
   else if (v === "pemeriksaan") renderExamFormView();
-  else if (v === "rekomendasi") renderExaminationsListView(false);
-  else if (v === "perawatan")   renderExaminationsListView(true);
+  else if (v === "rekomendasi") renderExaminationsListView();
   else if (v === "arsip")       renderArchiveView();
-  else if (v === "riwayat")     renderExaminationsListView(false);
+  else if (v === "riwayat")     renderExaminationsListView();
   else if (v === "akun")        renderUsersView();
 }
 
@@ -392,6 +392,8 @@ function renderOwnerDashboard() {
 // =====================================================================
 function renderExamFormView() {
   const container = document.getElementById("view-container");
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const selCowId = state.preselectedCowId || "";
 
   container.innerHTML = `
@@ -415,7 +417,7 @@ function renderExamFormView() {
             </div>
             <div class="form-group">
               <label>Tanggal Pemeriksaan</label>
-              <input type="date" id="exam-date" class="form-control" value="" />
+              <input type="date" id="exam-date" class="form-control" value="${today}" />
             </div>
             <div class="form-group">
               <label>Petugas Pemeriksa</label>
@@ -699,17 +701,15 @@ function showMastitisResultView(exam, ai) {
 }
 
 // =====================================================================
-// VIEW: DAFTAR PEMERIKSAAN / PERAWATAN
+// VIEW: DAFTAR DETEKSI MASTITIS
 // =====================================================================
-function renderExaminationsListView(onlyTreatment) {
+function renderExaminationsListView() {
   const container = document.getElementById("view-container");
   const isOwner = state.user.role === "owner";
   const isPerawat = state.user.role === "perawat";
   const q = state.searchQuery.trim().toLowerCase();
 
-  const filters = onlyTreatment
-    ? ["", "Selesai"]
-    : ["", "Menunggu Deteksi", "Selesai"];
+  const filters = ["", "Menunggu Deteksi", "Selesai"];
 
   if (!filters.includes(state.aiFilterStatus)) {
     state.aiFilterStatus = "";
@@ -720,12 +720,6 @@ function renderExaminationsListView(onlyTreatment) {
   const caretPos = keepSearchFocus ? activeEl.selectionStart : null;
 
   let list = [...state.examinations];
-  if (onlyTreatment) {
-    list = list.filter(e =>
-      e.ai_prediction === 1 ||
-      normalizeExamStatus(e.ai_status) === "Selesai"
-    );
-  }
   if (state.aiFilterStatus) {
     list = list.filter(e => normalizeExamStatus(e.ai_status) === state.aiFilterStatus);
   }
@@ -1247,18 +1241,6 @@ document.addEventListener("DOMContentLoaded", () => {
     try { await api("/api/logout", { method: "POST" }); } catch (_) {}
     state.user = null;
     showLogin();
-  });
-
-  // Notification button (cosmetic)
-  document.getElementById("notif-btn").addEventListener("click", () => {
-    openModal(
-      "Notifikasi",
-      `<div class="alert-item"><div class="alert-dot red"></div><div><div class="font-bold text-sm">SP-001 terdeteksi positif Mastitis (SCC 580.000)</div><div class="alert-time">10 menit lalu</div></div></div>
-       <div class="alert-item"><div class="alert-dot amber"></div><div><div class="font-bold text-sm">SP-003 kadar SCC tinggi 720.000</div><div class="alert-time">2 jam lalu</div></div></div>
-       <div class="alert-item"><div class="alert-dot amber"></div><div><div class="font-bold text-sm">SP-005 pH susu menurun ke 6.5 (Waspada)</div><div class="alert-time">4 jam lalu</div></div></div>`,
-      `<button class="btn btn-ghost" onclick="closeModal()">Tutup</button>`
-    );
-    document.getElementById("notif-count").style.display = "none";
   });
 
   // Modal close
