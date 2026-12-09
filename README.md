@@ -1,6 +1,17 @@
 # Dairy Connect
 
-Sistem pendukung keputusan berbasis web untuk deteksi mastitis pada sapi perah menggunakan model **Random Forest**. Dibangun untuk peternak dan perawat sapi di Indonesia.
+Sistem pendukung keputusan berbasis web untuk deteksi mastitis pada sapi perah menggunakan model **Random Forest**. Dibangun untuk peternak, perawat, dan pemilik peternakan di Indonesia.
+
+---
+
+## Fitur Utama
+
+- **Deteksi Mastitis otomatis** berbasis AI (Random Forest) dari parameter susu dan gejala klinis
+- **Alur kerja 3 role**: Peternak mengisi pemeriksaan → Perawat menjalankan deteksi AI → Owner memverifikasi rekomendasi
+- **Dashboard per role** dengan statistik pemeriksaan dan notifikasi
+- **Manajemen sapi** (tambah, edit, hapus) dengan riwayat pemeriksaan per sapi
+- **Arsip pemeriksaan** untuk riwayat jangka panjang
+- **Manajemen akun pengguna** oleh Owner
 
 ---
 
@@ -23,13 +34,13 @@ Dairy-Connect/
 │   └── cow_milk_mastitis_dataset.csv  # Backup dataset Kaggle
 │
 ├── models/                 # Artifact model (di-generate oleh training/)
-│   ├── mastitis_rf_model.joblib   # Model terlatih (di-generate, tidak di-commit)
+│   ├── mastitis_rf_model.joblib   # Model terlatih
 │   └── model_metrics.json         # Metrik hasil training terakhir
 │
 ├── static/
 │   ├── css/styles.css      # Design system & stylesheet
 │   ├── js/app.js           # Frontend SPA (vanilla JS)
-│   └── img/cow-avatar.svg
+│   └── img/               # Aset gambar dan ikon aplikasi
 │
 └── templates/
     └── index.html          # HTML shell untuk SPA
@@ -64,14 +75,91 @@ python app.py
 
 Buka browser di `http://localhost:5000`
 
-### Akun Demo
+---
 
-| Role   | Email                      | Password    |
-|--------|----------------------------|-------------|
-| Owner  | owner@dairyconnect.id      | owner123    |
-| Pegawai| peternak@dairyconnect.id   | pegawai123  |
+## Akun Demo
 
-Atau gunakan tombol **Quick Login** di halaman login.
+| Role     | Email                       | Password     |
+|----------|-----------------------------|--------------|
+| Owner    | owner@dairyconnect.id       | owner123     |
+| Peternak | peternak@dairyconnect.id    | pegawai123   |
+| Perawat  | perawat@dairyconnect.id     | perawat123   |
+
+---
+
+## Role & Hak Akses
+
+### Owner
+- Melihat dashboard ringkasan seluruh pemeriksaan
+- Memverifikasi rekomendasi AI: **Setujui** atau **Tolak**
+- Mengarsipkan pemeriksaan yang sudah selesai
+- Mengelola data sapi (tambah, edit, hapus)
+- Mengelola akun pengguna (tambah, edit, hapus)
+
+### Peternak (Pegawai)
+- Mengisi form pemeriksaan sapi: pilih sapi, input gejala dan parameter susu
+- Melihat riwayat pemeriksaan sapi
+- Menambah data sapi baru
+
+### Perawat
+- Menjalankan deteksi AI pada pemeriksaan yang masuk (status *Menunggu*)
+- Melihat hasil deteksi dan rekomendasi perawatan
+- Filter pemeriksaan berdasarkan status: Semua, Menunggu, Disetujui, Ditolak, Selesai
+
+---
+
+## Alur Pemeriksaan
+
+```
+Peternak → isi form pemeriksaan (gejala + parameter susu)
+    ↓
+Backend simpan ke DB, status: "Menunggu"
+    ↓
+Perawat → klik Deteksi pada pemeriksaan yang menunggu
+    ↓
+Model Random Forest → klasifikasi Mastitis / Non-Mastitis
+    ↓
+Sistem generate rekomendasi perawatan
+    ↓
+Owner → Setujui atau Tolak rekomendasi
+    ↓
+Status akhir: "Selesai" atau "Ditolak"
+```
+
+---
+
+## REST API
+
+| Method | Endpoint                                  | Deskripsi                              | Role           |
+|--------|-------------------------------------------|----------------------------------------|----------------|
+| POST   | `/api/login`                              | Login, buat session                    | Semua          |
+| POST   | `/api/logout`                             | Logout, hapus session                  | Semua          |
+| GET    | `/api/me`                                 | Data user yang sedang login            | Semua          |
+| GET    | `/api/dashboard`                          | Statistik dashboard                    | Semua          |
+| GET    | `/api/cows`                               | Daftar sapi                            | Semua          |
+| POST   | `/api/cows`                               | Tambah sapi baru                       | Owner, Peternak|
+| PUT    | `/api/cows/<id>`                          | Edit data sapi                         | Owner, Peternak|
+| DELETE | `/api/cows/<id>`                          | Hapus sapi                             | Owner          |
+| GET    | `/api/examinations`                       | Daftar pemeriksaan                     | Semua          |
+| POST   | `/api/examinations`                       | Buat pemeriksaan baru                  | Peternak       |
+| POST   | `/api/examinations/<id>/detect`           | Jalankan deteksi AI                    | Perawat        |
+| PATCH  | `/api/examinations/<id>/status`           | Update status (Setujui/Tolak)          | Owner          |
+| GET    | `/api/examinations/archived`              | Daftar arsip pemeriksaan               | Owner          |
+| PATCH  | `/api/examinations/<id>/archive`          | Arsipkan pemeriksaan                   | Owner          |
+| PATCH  | `/api/examinations/<id>/restore`          | Pulihkan dari arsip                    | Owner          |
+| GET    | `/api/users`                              | Daftar pengguna                        | Owner          |
+| POST   | `/api/users`                              | Tambah pengguna baru                   | Owner          |
+| PUT    | `/api/users/<id>`                         | Edit data pengguna                     | Owner          |
+
+---
+
+## Dataset & Model
+
+- **Dataset**: [Cow Mastitis from Milk — Kaggle](https://www.kaggle.com/datasets/amithadityacp/cow-mastitisfrom-milk)
+- **Fitur model**: `Day`, `Milk_Temperature`, `Milk_pH`, `Milk_Conductivity`, `Somatic_Cell_Count`, `Milk_Yield`, `Clotting`
+- **Target**: `class1` (0 = Non-Mastitis, 1 = Mastitis)
+- **Algoritma**: Random Forest (150 estimators, max_depth=10, class_weight=balanced)
+- **SCC normal**: < 200.000 sel/mL (input form dalam satuan ×10³)
 
 ---
 
@@ -84,7 +172,7 @@ Browser (index.html + app.js)
     ▼
 app.py  ←── database.py (SQLite)
     │
-    │  predict_mastitis()
+    │  predict_mastitis()  ← khusus dipanggil saat Perawat klik Deteksi
     ▼
 ml_service/inference.py
     │
@@ -92,20 +180,3 @@ ml_service/inference.py
     ▼
 models/mastitis_rf_model.joblib
 ```
-
-### Alur pemeriksaan sapi (Pegawai → AI → Owner)
-
-1. **Pegawai** mengisi form pemeriksaan (gejala + data sapi)
-2. **Backend** mengkonversi gejala ke parameter susu, lalu memanggil model RF
-3. **Model RF** mengklasifikasikan: *Mastitis* atau *Normal*
-4. **Sistem** menghasilkan rekomendasi perawatan berdasarkan hasil klasifikasi
-5. **Owner** memverifikasi rekomendasi (Setujui / Tolak) di dashboard
-
----
-
-## Dataset & Model
-
-- **Dataset**: [Cow Mastitis from Milk — Kaggle](https://www.kaggle.com/datasets/amithadityacp/cow-mastitisfrom-milk)
-- **Fitur model**: `Day`, `Milk_Temperature`, `Milk_pH`, `Milk_Conductivity`, `Somatic_Cell_Count`, `Milk_Yield`, `Clotting`
-- **Target**: `class1` (0 = Non-Mastitis, 1 = Mastitis)
-- **Algoritma**: Random Forest (150 estimators, max_depth=10, class_weight=balanced)
