@@ -29,7 +29,7 @@ def train_and_export():
     df.columns = df.columns.str.strip()
 
     # Hapus kolom identitas dan 'day' agar fokus pada 6 parameter kualitas susu
-    cols_to_drop = [col for col in df.columns if col.lower() in ['cow_id', 'id', 'no', 'index', 'day']]
+    cols_to_drop = [col for col in df.columns if col.lower() in ['cow_id', 'day']]
     if cols_to_drop:
         df = df.drop(columns=cols_to_drop)
 

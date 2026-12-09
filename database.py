@@ -187,7 +187,7 @@ def init_db():
                 "Pembengkakan ambing, demam tinggi, susu menurun",
                 7.2, 39.8, 6.5, 820,
                 "Ambing kuartir kanan terasa hangat dan keras saat diperah.",
-                "Terdeteksi", 1, "Indikasi Mastitis", 96.4, "Mastitis Klinis (Tinggi)",
+                "Terdeteksi", 1, "Sakit (Mastitis)", 96.4, "Mastitis Klinis (Tinggi)",
                 "Antibiotik amoksilin 3x sehari, isolasi kandang, kompres ambing",
                 json.dumps([
                     "Isolasi sapi ke kandang terpisah untuk mencegah penularan ke sapi lain.",
@@ -203,7 +203,7 @@ def init_db():
                 "Demam, susu menurun",
                 6.9, 39.2, 5.7, 450,
                 "Suhu tubuh sedikit meningkat sejak pagi hari.",
-                "Terdeteksi", 1, "Indikasi Mastitis", 84.2, "Indikasi Mastitis Subklinis (Sedang)",
+                "Terdeteksi", 1, "Sakit (Mastitis)", 84.2, "Sakit (Mastitis)",
                 "Kompres hangat pada ambing, antibiotik topikal, uji CMT berkala",
                 json.dumps([
                     "Lakukan kompres hangat pada kelenjar ambing dan jaga kebersihan area puting.",
@@ -218,7 +218,7 @@ def init_db():
                 "Demam tinggi, lemas, pembengkakan ambing",
                 7.3, 40.1, 6.8, 910,
                 "Sapi tampak lesu dan menolak konsentrat pagi.",
-                "Terdeteksi", 1, "Indikasi Mastitis", 97.8, "Mastitis Klinis (Tinggi)",
+                "Terdeteksi", 1, "Sakit (Mastitis)", 97.8, "Mastitis Klinis (Tinggi)",
                 "Infus cairan, istirahat total, panggil dokter hewan",
                 json.dumps([
                     "Berikan infus cairan elektrolit untuk mengatasi dehidrasi dan lemas.",
@@ -233,7 +233,7 @@ def init_db():
                 "Pembengkakan ambing ringan",
                 6.95, 39.0, 5.8, 520,
                 "Terdeteksi pembengkakan ringan pada puting kiri depan.",
-                "Terdeteksi", 1, "Indikasi Mastitis", 88.5, "Indikasi Mastitis Subklinis (Sedang)",
+                "Terdeteksi", 1, "Sakit (Mastitis)", 88.5, "Sakit (Mastitis)",
                 "Kompres hangat pada ambing, antibiotik topikal",
                 json.dumps([
                     "Kompres hangat pada ambing 2x sehari.",
@@ -247,7 +247,7 @@ def init_db():
                 "Nafsu makan turun",
                 6.65, 38.2, 4.5, 130,
                 "Konsumsi hijauan berkurang sedikit.",
-                "Selesai", 0, "Normal / Non-Mastitis", 92.1, "Non-Mastitis (Perlu Pemantauan)",
+                "Selesai", 0, "Sehat", 92.1, "Sehat",
                 "Pemberian pakan bernutrisi tinggi, vitamin B",
                 json.dumps([
                     "Berikan pakan hijauan segar dan suplemen vitamin B kompleks.",
@@ -261,7 +261,7 @@ def init_db():
                 "Pemeriksaan rutin (tidak ada gejala)",
                 6.64, 38.0, 4.4, 110,
                 "Kondisi sangat baik, produksi stabil.",
-                "Selesai", 0, "Normal / Non-Mastitis", 98.0, "Sehat / Normal",
+                "Selesai", 0, "Sehat", 98.0, "Sehat",
                 "Pemantauan rutin, tidak ada tindakan khusus",
                 json.dumps([
                     "Pertahankan sanitasi kandang dan kebersihan pemerahan.",
@@ -295,6 +295,23 @@ def init_db():
             exam_status = CASE WHEN exam_status IN ('Terkirim', 'Diproses', 'Tersimpan') THEN 'Terdeteksi' ELSE exam_status END,
             rejection_reason = ''
         WHERE ai_prediction IN (0, 1) AND ai_status != 'Selesai'
+    """)
+
+    # Migrasi label hasil AI agar seragam dengan output model (Sehat / Sakit (Mastitis))
+    cur.execute("""
+        UPDATE examinations
+        SET ai_label = 'Sehat'
+        WHERE ai_prediction = 0 AND ai_label != 'Sehat'
+    """)
+    cur.execute("""
+        UPDATE examinations
+        SET ai_label = 'Sakit (Mastitis)'
+        WHERE ai_prediction = 1 AND ai_label != 'Sakit (Mastitis)'
+    """)
+    cur.execute("""
+        UPDATE examinations
+        SET ai_label = 'Belum Dideteksi'
+        WHERE ai_prediction = -1 AND ai_label != 'Belum Dideteksi'
     """)
 
     conn.commit()

@@ -172,7 +172,6 @@ function buildSidebarNav() {
       { id: "dashboard",   img: "static/img/ai-assistant.png",   label: "Dashboard"        },
       { id: "sapi",        img: "static/img/sapi.png",           label: "Data Sapi"        },
       { id: "rekomendasi", img: "static/img/mastitis.png",       label: "Deteksi Mastitis" },
-      { id: "perawatan",   img: "static/img/perawatan.png",      label: "Perawatan"        },
     ];
   } else {
     items = [
@@ -281,7 +280,6 @@ function renderPeternakDashboard() {
         <div class="stat-card-left">
           <div class="stat-card-label">Total Sapi</div>
           <div class="stat-card-value">${totalSapi}</div>
-          <div class="stat-card-sub green">+12 bulan ini</div>
         </div>
         <div class="stat-card-icon stat-icon-green"><img src="static/img/sapi.png" alt="" class="stat-icon-img" /></div>
       </div>
@@ -393,7 +391,8 @@ function renderOwnerDashboard() {
 // =====================================================================
 function renderExamFormView() {
   const container = document.getElementById("view-container");
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const selCowId = state.preselectedCowId || "";
 
   container.innerHTML = `
@@ -409,7 +408,7 @@ function renderExamFormView() {
             <div class="form-group">
               <label>Pilih Sapi</label>
               <select id="exam-cow" class="form-control">
-                <option value="" disabled selected>-- Pilih Sapi --</option>
+                <option value="" ${!selCowId ? "selected" : ""}>-- Pilih Sapi --</option>
                 ${state.cows.map(c =>
                   `<option value="${c.id}" ${Number(selCowId) === c.id ? "selected" : ""}>${c.cow_code} - ${c.name} (${c.breed})</option>`
                 ).join("")}
@@ -493,32 +492,6 @@ function renderExamFormView() {
           <button type="button" id="submit-exam-btn" class="btn btn-success btn-lg" onclick="submitExam()">
             💾 Simpan Pemeriksaan
           </button>
-        </div>
-      </div>
-
-      <!-- Right: Cow detail card -->
-      <div>
-        <div class="card card-body" id="selected-cow-card" style="text-align:center;">
-          <div style="width:60px;height:60px;background:var(--pale-sky);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;overflow:hidden;">
-            <img src="static/img/sapi.png" alt="Sapi" style="width:40px;height:40px;object-fit:contain;" />
-          </div>
-          <div style="font-size:1rem;font-weight:800;color:var(--text-main)" id="cow-card-code">—</div>
-          <div style="font-size:0.8rem;color:var(--text-muted);margin-bottom:8px" id="cow-card-breed">Pilih sapi terlebih dahulu</div>
-          <span class="badge badge-amber" id="cow-card-status">—</span>
-          <div class="divider"></div>
-          <div style="text-align:left;font-size:0.82rem;">
-            <div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);">
-              <span class="text-muted">Pemeriksaan terakhir:</span>
-              <span class="font-bold" id="cow-card-last">-</span>
-            </div>
-            <div style="padding:8px 0 4px;font-weight:600;color:var(--text-muted);">SCC history</div>
-            <div class="scc-mini-chart" id="scc-mini-chart">
-              ${[30,40,55,65,75,80,100].map((h, i) => {
-                const colors = ["#86efac","#86efac","#fde68a","#fde68a","#fca5a5","#f87171","#dc2626"];
-                return `<div class="scc-bar" style="height:${h}%;background:${colors[i]};"></div>`;
-              }).join("")}
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -735,9 +708,7 @@ function renderExaminationsListView() {
   const isPerawat = state.user.role === "perawat";
   const q = state.searchQuery.trim().toLowerCase();
 
-  const filters = onlyTreatment
-    ? ["", "Selesai"]
-    : ["", "Menunggu", "Disetujui", "Ditolak", "Selesai"];
+  const filters = ["", "Menunggu Deteksi", "Selesai"];
 
   if (!filters.includes(state.aiFilterStatus)) {
     state.aiFilterStatus = "";
@@ -966,7 +937,7 @@ function openExamDetail(examId) {
         <div><span class="text-muted">Konduktivitas</span><div class="font-bold">${ex.konduktivitas_listrik} mS/cm</div></div>
         <div><span class="text-muted">Klasifikasi AI</span><div><span class="badge ${ex.ai_prediction===1?"badge-red":"badge-green"}">${ex.ai_label}</span></div></div>
         <div><span class="text-muted">Kategori</span><div class="font-bold">${ex.severity}</div></div>
-        <div><span class="text-muted">Status</span><div><span class="badge ${statusBadgeClass(ex.ai_status)}">${ex.ai_status}</span></div></div>
+        <div><span class="text-muted">Status</span><div><span class="badge ${statusBadgeClass(normalizeExamStatus(ex.ai_status))}">${normalizeExamStatus(ex.ai_status)}</span></div></div>
       </div>
       ${ex.notes ? `<div style="background:var(--surface-soft);padding:10px;border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.84rem;border:1px solid var(--border)"><strong>Catatan:</strong> ${ex.notes}</div>` : ""}
       ${ex.rejection_reason ? `<div style="background:var(--red-bg);color:var(--red-text);padding:10px;border-radius:var(--radius-sm);margin-bottom:12px;font-size:0.84rem;"><strong>Alasan Penolakan:</strong> ${ex.rejection_reason}</div>` : ""}
