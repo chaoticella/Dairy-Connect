@@ -8,14 +8,14 @@ import os
 import json
 from datetime import datetime
 from functools import wraps
-from flask import Flask, jsonify, request, render_template, session
+from flask import Flask, jsonify, request, session
 from flask_cors import CORS
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from database import get_connection, init_db
 from ml_service.inference import predict_mastitis, get_model_metrics
 
-app = Flask(__name__, template_folder="templates", static_folder="static")
+app = Flask(__name__, static_folder="static")
 app.secret_key = os.environ.get("DAIRY_CONNECT_SECRET", "dairy-connect-unej-2026-secret")
 
 # Izinkan akses dari Live Server (5500) maupun origin lain di development
@@ -379,11 +379,11 @@ def create_examination():
         INSERT INTO examinations (
             cow_id, cow_code, cow_name, examined_by, exam_date,
             symptoms_json, symptoms_summary, ph_susu, suhu_susu,
-            konduktivitas_listrik, sel_somatik, notes, exam_status,
+            konduktivitas_listrik, sel_somatik, milk_yield, clotting, notes, exam_status,
             ai_prediction, ai_label, confidence_score, severity,
             recommendation_summary, recommendation_steps_json,
             ai_status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             cow["id"],
@@ -397,6 +397,8 @@ def create_examination():
             suhu_susu,
             konduktivitas,
             sel_somatik,
+            milk_yield,
+            clotting,
             notes,
             "Tersimpan",
             -1,
@@ -437,17 +439,13 @@ def detect_examination(exam_id):
         return jsonify({"error": "Data pemeriksaan tidak ditemukan."}), 404
 
     cow = conn.execute("SELECT * FROM cows WHERE id = ?", (exam["cow_id"],)).fetchone()
-    symptoms_list = json.loads(exam["symptoms_json"] or "[]")
-    symptom_flags = {key: (1 if key in symptoms_list else 0) for key in SYMPTOM_LABELS}
-
     ai_payload = {
-        **symptom_flags,
         "Milk_Temperature": float(exam["suhu_susu"]),
         "Milk_pH": float(exam["ph_susu"]),
         "Milk_Conductivity": float(exam["konduktivitas_listrik"]),
         "Somatic_Cell_Count": int(exam["sel_somatik"]),
-        "Milk_Yield": float(cow["milk_yield_liters"] if cow else 20.0),
-        "Clotting": 0,
+        "Milk_Yield": float(exam["milk_yield"] if exam["milk_yield"] is not None else (cow["milk_yield_liters"] if cow else 20.0)),
+        "Clotting": int(bool(exam["clotting"])),
     }
     ai_result = predict_mastitis(ai_payload)
     new_cow_status = "Mastitis" if ai_result["prediction"] == 1 else "Sehat"
@@ -725,5 +723,4 @@ def update_user(user_id):
 
 
 if __name__ == "__main__":
-    init_db()
     app.run(host="127.0.0.1", port=5000, debug=False)

@@ -40,14 +40,14 @@ LABEL_NAMES = {
 }
 
 
-def _build_recommendations(pred_class: int, confidence: float, symptoms: dict, milk_row: dict) -> dict:
+def _build_recommendations(pred_class: int, milk_row: dict) -> dict:
     """Memberikan rekomendasi SOP peternakan & tindakan medis berdasarkan hasil klasifikasi dan parameter susu."""
     clotting = milk_row.get("Clotting", 0) == 1
     scc = milk_row.get("Somatic_Cell_Count", 0)
     milk_ph = milk_row.get("Milk_pH", 0)
 
     if pred_class == 1:
-        severity = "Mastitis Klinis (Tinggi)" if (clotting or scc > 400 or confidence >= 85) else "Sakit (Mastitis)"
+        severity = "Sakit (Mastitis)"
         summary = "Isolasi sapi, perah paling terakhir, stripping 3-4x/hari, post-milking teat dipping iodine, dan konsultasi dokter hewan."
         steps = [
             "Pisahkan sapi dari kelompok sehat untuk mencegah penularan silang.",
@@ -99,27 +99,13 @@ def predict_mastitis(payload: dict) -> dict:
         "Clotting": int(bool(payload.get("Clotting", 0))),
     }
 
-    symptom_keys = [
-        "demam_tinggi",
-        "produksi_susu_turun",
-        "nafsu_makan_berkurang",
-        "pembengkakan_ambing",
-        "lemas",
-        "diare",
-        "mata_berair",
-        "batuk",
-        "luka_fisik",
-        "pernapasan_tidak_normal",
-    ]
-    symptoms = {k: int(bool(payload.get(k, 0))) for k in symptom_keys}
-
     X_input = pd.DataFrame([milk_row], columns=feature_columns)
     pred_class = int(model.predict(X_input)[0])
     proba = model.predict_proba(X_input)[0]
     mastitis_prob = float(proba[1]) * 100.0
     confidence_score = round(float(proba[pred_class]) * 100.0, 1)
 
-    rec = _build_recommendations(pred_class, mastitis_prob, symptoms, milk_row)
+    rec = _build_recommendations(pred_class, milk_row)
 
     return {
         "prediction": pred_class,

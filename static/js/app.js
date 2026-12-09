@@ -18,19 +18,6 @@ const state = {
   preselectedCowId: null,
 };
 
-const SYMPTOMS = [
-  { key: "demam_tinggi",            label: "Demam tinggi (suhu > 39.5°C)" },
-  { key: "produksi_susu_turun",     label: "Produksi susu menurun drastis" },
-  { key: "nafsu_makan_berkurang",   label: "Nafsu makan berkurang" },
-  { key: "pembengkakan_ambing",     label: "Pembengkakan pada ambing" },
-  { key: "lemas",                   label: "Lemas / lesu tidak beraktivitas" },
-  { key: "diare",                   label: "Diare atau feses encer" },
-  { key: "mata_berair",             label: "Mata berair / kemerahan" },
-  { key: "batuk",                   label: "Batuk berulang" },
-  { key: "luka_fisik",              label: "Luka fisik pada tubuh" },
-  { key: "pernapasan_tidak_normal", label: "Pernapasan tidak normal" },
-];
-
 // =====================================================================
 // CONFIG
 // =====================================================================
@@ -102,14 +89,6 @@ function closeModal() {
 // AUTH & INIT
 // =====================================================================
 async function initApp() {
-  try {
-    const health = await api("/api/health");
-    if (health.metrics && health.metrics.accuracy) {
-      const el = document.getElementById("login-accuracy");
-      if (el) el.textContent = `${health.metrics.accuracy}%`;
-    }
-  } catch (_) {}
-
   try {
     const me = await api("/api/me");
     if (me.user) { state.user = me.user; enterApp(); }
@@ -253,13 +232,11 @@ function renderCurrentView() {
 // =====================================================================
 function renderPeternakDashboard() {
   const container = document.getElementById("view-container");
-  const d = state.dashboard || { stats: {} };
 
   const totalSapi    = state.cows.length;
   const positifCount = state.examinations.filter(e => e.ai_prediction === 1).length;
   const hariIni      = state.examinations.filter(e => e.exam_date === new Date().toISOString().slice(0,10)).length;
   const menunggu     = state.examinations.filter(e => e.ai_status === "Menunggu" || e.ai_status === "Menunggu Deteksi").length;
-  const pct          = totalSapi ? Math.round((positifCount / totalSapi) * 100) : 0;
 
   const recentRows = state.examinations.slice(0, 5);
 
@@ -604,21 +581,6 @@ function showMastitisResultView(exam, ai) {
     el.classList.toggle("active", el.dataset.view === "rekomendasi")
   );
 
-  const confPct = ai.confidence_score;
-  const maskRight = Math.max(0, 100 - confPct);
-
-  // SCC chart bars
-  const sccHistory = [120, 150, 220, 310, 420, 510, exam.sel_somatik || 580];
-  const maxScc = Math.max(...sccHistory);
-  const barColors = sccHistory.map(v => v > 300000 ? "#dc2626" : v > 200000 ? "#f97316" : "#16a34a");
-
-  const feats = [
-    { label: "SCC",           pct: 42, color: "#004C8C" },
-    { label: "pH",            pct: 28, color: "#004C8C" },
-    { label: "Suhu",          pct: 18, color: "#61B1F2" },
-    { label: "Konduktivitas", pct: 12, color: "#61B1F2" },
-  ];
-
   container.innerHTML = `
     <!-- Info chip -->
     <div style="display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--border);border-radius:999px;padding:7px 16px;font-size:0.82rem;font-weight:600;margin-bottom:18px;box-shadow:var(--shadow-sm);">
@@ -671,7 +633,7 @@ function showMastitisResultView(exam, ai) {
           </div>
           <div class="metric-chip">
             <div class="metric-chip-label">Hasil Susu</div>
-            <div class="metric-chip-val">${exam.suhu_susu}<span style="font-size:0.7rem;font-weight:500"> L</span></div>
+            <div class="metric-chip-val">${exam.milk_yield ?? "-"}<span style="font-size:0.7rem;font-weight:500"> L</span></div>
           </div>
           <div class="metric-chip">
             <div class="metric-chip-label">Penggumpalan</div>
@@ -917,7 +879,6 @@ function setAiFilter(st) {
 function openExamDetail(examId) {
   const ex = state.examinations.find(e => e.id === examId);
   if (!ex) return;
-  const isOwner = state.user.role === "owner";
   const stepsHtml = (ex.recommendation_steps || [])
     .map((s, i) => `<li style="margin-bottom:5px;"><strong>${i+1}.</strong> ${s}</li>`).join("");
 
@@ -946,19 +907,6 @@ function openExamDetail(examId) {
     `,
     footer.join("")
   );
-}
-
-async function updateExamStatus(examId, aiStatus, shouldClose = false) {
-  try {
-    await api(`/api/examinations/${examId}/status`, {
-      method: "PATCH",
-      body: JSON.stringify({ ai_status: aiStatus }),
-    });
-    if (shouldClose) closeModal();
-    await refreshAllData();
-    renderCurrentView();
-    showToast(`Status diperbarui: ${aiStatus}`, "success");
-  } catch (err) { showToast(err.message, "error"); }
 }
 
 // =====================================================================

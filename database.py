@@ -96,6 +96,8 @@ def init_db():
             suhu_susu REAL DEFAULT 38.2,
             konduktivitas_listrik REAL DEFAULT 4.5,
             sel_somatik INTEGER DEFAULT 140,
+            milk_yield REAL DEFAULT 20.0,
+            clotting INTEGER NOT NULL DEFAULT 0,
             notes TEXT DEFAULT '',
             exam_status TEXT NOT NULL DEFAULT 'Terkirim',
             ai_prediction INTEGER NOT NULL DEFAULT 0,
@@ -123,6 +125,16 @@ def init_db():
         cur.execute("""
             ALTER TABLE examinations
             ADD COLUMN archived_at TIMESTAMP DEFAULT NULL
+        """)
+    if "milk_yield" not in exam_columns:
+        cur.execute("""
+            ALTER TABLE examinations
+            ADD COLUMN milk_yield REAL DEFAULT 20.0
+        """)
+    if "clotting" not in exam_columns:
+        cur.execute("""
+            ALTER TABLE examinations
+            ADD COLUMN clotting INTEGER NOT NULL DEFAULT 0
         """)
 
     # Seed default users if empty
@@ -187,7 +199,7 @@ def init_db():
                 "Pembengkakan ambing, demam tinggi, susu menurun",
                 7.2, 39.8, 6.5, 820,
                 "Ambing kuartir kanan terasa hangat dan keras saat diperah.",
-                "Terdeteksi", 1, "Sakit (Mastitis)", 96.4, "Mastitis Klinis (Tinggi)",
+                "Terdeteksi", 1, "Sakit (Mastitis)", 96.4, "Sakit (Mastitis)",
                 "Antibiotik amoksilin 3x sehari, isolasi kandang, kompres ambing",
                 json.dumps([
                     "Isolasi sapi ke kandang terpisah untuk mencegah penularan ke sapi lain.",
@@ -218,7 +230,7 @@ def init_db():
                 "Demam tinggi, lemas, pembengkakan ambing",
                 7.3, 40.1, 6.8, 910,
                 "Sapi tampak lesu dan menolak konsentrat pagi.",
-                "Terdeteksi", 1, "Sakit (Mastitis)", 97.8, "Mastitis Klinis (Tinggi)",
+                "Terdeteksi", 1, "Sakit (Mastitis)", 97.8, "Sakit (Mastitis)",
                 "Infus cairan, istirahat total, panggil dokter hewan",
                 json.dumps([
                     "Berikan infus cairan elektrolit untuk mengatasi dehidrasi dan lemas.",
@@ -313,6 +325,33 @@ def init_db():
         SET ai_label = 'Belum Dideteksi'
         WHERE ai_prediction = -1 AND ai_label != 'Belum Dideteksi'
     """)
+
+    # Seragamkan kategori (severity) dan rekomendasi data lama dengan output _build_recommendations
+    from ml_service.inference import _build_recommendations
+
+    existing_exams = cur.execute(
+        "SELECT id, ai_prediction, clotting, sel_somatik, ph_susu, severity, recommendation_summary FROM examinations WHERE ai_prediction IN (0, 1)"
+    ).fetchall()
+    for ex in existing_exams:
+        rec = _build_recommendations(
+            ex["ai_prediction"],
+            {
+                "Clotting": ex["clotting"] or 0,
+                "Somatic_Cell_Count": ex["sel_somatik"] or 0,
+                "Milk_pH": ex["ph_susu"] or 0,
+            },
+        )
+        if ex["severity"] != rec["severity"] or ex["recommendation_summary"] != rec["summary"]:
+            cur.execute(
+                """
+                UPDATE examinations
+                SET severity = ?,
+                    recommendation_summary = ?,
+                    recommendation_steps_json = ?
+                WHERE id = ?
+                """,
+                (rec["severity"], rec["summary"], json.dumps(rec["steps"]), ex["id"]),
+            )
 
     conn.commit()
     conn.close()
